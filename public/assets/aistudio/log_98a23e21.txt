@@ -1,0 +1,378 @@
+[2026-12-01 6:31:24 PM] [Video] Game 3 (DARK SOULS II: Scholar of the First Sin) stitching successful (FMP4). Output size: 13724.25 MB, Duration: 12832.01s.
+[2026-12-01 6:31:24 PM] [Video] Purging 6055 obsolete .ts sequence files (chunks < 10700, prior to Crash Bandicoot buffer)...
+[2026-12-01 6:31:24 PM] [Video] Cleaned up 6055 obsolete .ts sequence files.
+[2026-12-01 6:31:24 PM] [Chat Split] Anchored DARK SOULS II: Scholar of the First Sin start offset to real stream timeline: 9297.2s (Switch: 9657.2s, DeltaSec: -360.00s, AvgChunk: 2.000s)
+[2026-12-01 6:31:27 PM] [Chat Split] Sliced chat for DARK SOULS II: Scholar of the First Sin -> E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json (4127 messages, 45 Frame-0 prior msgs, 50 events)
+[2026-12-01 6:31:27 PM] [Auto-Render] Triggering automatic chat render for mid-stream segment DARK SOULS II: Scholar of the First Sin...
+[2026-12-01 6:31:28 PM] [Render] Detected stream format for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json: HEVC / 1440p (Enhanced) [manifest]. Using sync offset: -7s.
+[2026-12-01 6:31:28 PM] [Render] Applied HEVC (-7.5s default) syncOffset of -7s to chat data (4122 comments, 50 broadcast events).
+[2026-12-01 6:31:28 PM] [Render Drift] Applied clock drift compensation (factor: 0.999845, 155 PPM via chat span (12834.0s chat -> 12832.0s video)).
+[2026-12-01 6:31:28 PM] [Render] Bound chat render ending to 12834s (probed VOD: 12832.01s, padded for CLI/WebM rounding parity).
+[2026-12-01 6:31:28 PM] [Render] Smart Dispersion: DISABLED (pure live sub-second chat) for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json.
+[2026-12-01 6:31:28 PM] [Render CLI Command] E:\VODs\TwitchChatRenderer\dist\win-x64\ChatRenderCLI.exe chatrender -i E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\temp_render_1796167888108_z8cdhu.json -o E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\rendered_3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.webm --chat-width 640 --chat-height 1008 --background-color #33000000 --message-color #ffffff --font Inter --font-size 24 --framerate 60 --collision Overwrite --log-level Status,Warning,Error -e 12834s --highlight-users the_happy_hob --highlight-user-color #C8FF0059 --outline --outline-size 4 --scale-vertical 0.4 --badge-filter 192 --output-args=-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p "{save_path}" --skip-drive-waiting --ffmpeg-path E:\VODs\TwitchChatRenderer\dist\win-x64\ffmpeg.exe -j 3 --giphy=true --gif-max-height-percent 25 --prediction-mode StickyTop --poll-mode StickyTop --pinned-chat-mode StickyTop --hype-train-mode ChatScroll --moderation-mode Strikethrough
+[2026-12-01 6:31:28 PM] [Render] Starting ChatRenderCLI.exe for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json (Attempt 1/3)...
+[2026-12-01 6:31:42 PM] [Render Stderr] Unhandled exception. System.ArgumentNullException: Value cannot be null. (Parameter 'source')
+[2026-12-01 6:31:42 PM] [Render Stderr] at System.Linq.Enumerable.GroupBy[TSource,TKey](IEnumerable`1 source, Func`2 keySelector, IEqualityComparer`1 comparer)
+[2026-12-01 6:31:42 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM] [Render Stderr] at System.Linq.ThrowHelper.ThrowArgumentNullException(ExceptionArgument argument)
+[2026-12-01 6:31:42 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM] [Render Stderr] at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 6:31:42 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM] [Render Stderr] at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 6:31:42 PM] [Render Stderr] at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 6:31:42 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM] [Render] Chat rendering command failed with exit code 3762504530 for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json.
+[2026-12-01 6:31:42 PM] Unhandled exception. System.ArgumentNullException: Value cannot be null. (Parameter 'source')
+[2026-12-01 6:31:42 PM] [Render Complete Output]
+[2026-12-01 6:31:42 PM] [STATUS] - Fetching Images [1/2]
+[2026-12-01 6:31:42 PM]    at System.Linq.ThrowHelper.ThrowArgumentNullException(ExceptionArgument argument)
+[2026-12-01 6:31:42 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM]    at System.Linq.Enumerable.GroupBy[TSource,TKey](IEnumerable`1 source, Func`2 keySelector, IEqualityComparer`1 comparer)
+[2026-12-01 6:31:42 PM]    at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM]    at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 6:31:42 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:42 PM]    at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 6:31:42 PM]    at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 6:31:42 PM] [Render] Preparing for retry 2...
+[2026-12-01 6:31:42 PM] [Render] Starting ChatRenderCLI.exe for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json (Attempt 2/3)...
+[2026-12-01 6:31:42 PM] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-12-01 6:31:42 PM] [Render CLI Command] E:\VODs\TwitchChatRenderer\dist\win-x64\ChatRenderCLI.exe chatrender -i E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\temp_render_1796167888108_z8cdhu.json -o E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\rendered_3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.webm --chat-width 640 --chat-height 1008 --background-color #33000000 --message-color #ffffff --font Inter --font-size 24 --framerate 60 --collision Overwrite --log-level Status,Warning,Error -e 12834s --highlight-users the_happy_hob --highlight-user-color #C8FF0059 --outline --outline-size 4 --scale-vertical 0.4 --badge-filter 192 --output-args=-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p "{save_path}" --skip-drive-waiting --ffmpeg-path E:\VODs\TwitchChatRenderer\dist\win-x64\ffmpeg.exe -j 3 --giphy=true --gif-max-height-percent 25 --prediction-mode StickyTop --poll-mode StickyTop --pinned-chat-mode StickyTop --hype-train-mode ChatScroll --moderation-mode Strikethrough
+[2026-12-01 6:31:42 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [Render Stderr] Unhandled exception. System.ArgumentNullException: Value cannot be null. (Parameter 'source')
+[2026-12-01 6:31:56 PM] [Render Stderr] at System.Linq.Enumerable.GroupBy[TSource,TKey](IEnumerable`1 source, Func`2 keySelector, IEqualityComparer`1 comparer)
+[2026-12-01 6:31:56 PM] [Render Stderr] at System.Linq.ThrowHelper.ThrowArgumentNullException(ExceptionArgument argument)
+[2026-12-01 6:31:56 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [Render Stderr] at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 6:31:56 PM] [Render Stderr] at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 6:31:56 PM] [Render Stderr] at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 6:31:56 PM] [Render] Chat rendering command failed with exit code 3762504530 for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json.
+[2026-12-01 6:31:56 PM] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-12-01 6:31:56 PM]    at System.Linq.ThrowHelper.ThrowArgumentNullException(ExceptionArgument argument)
+[2026-12-01 6:31:56 PM] Unhandled exception. System.ArgumentNullException: Value cannot be null. (Parameter 'source')
+[2026-12-01 6:31:56 PM]    at System.Linq.Enumerable.GroupBy[TSource,TKey](IEnumerable`1 source, Func`2 keySelector, IEqualityComparer`1 comparer)
+[2026-12-01 6:31:56 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [Render Complete Output]
+[2026-12-01 6:31:56 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM]    at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [STATUS] - Fetching Images [1/2]
+[2026-12-01 6:31:56 PM]    at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 6:31:56 PM]    at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 6:31:56 PM] [Render] Preparing for retry 3...
+[2026-12-01 6:31:56 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:31:56 PM] [Render] Starting ChatRenderCLI.exe for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json (Attempt 3/3)...
+[2026-12-01 6:31:56 PM] [Render CLI Command] E:\VODs\TwitchChatRenderer\dist\win-x64\ChatRenderCLI.exe chatrender -i E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\temp_render_1796167888108_z8cdhu.json -o E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\rendered_3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.webm --chat-width 640 --chat-height 1008 --background-color #33000000 --message-color #ffffff --font Inter --font-size 24 --framerate 60 --collision Overwrite --log-level Status,Warning,Error -e 12834s --highlight-users the_happy_hob --highlight-user-color #C8FF0059 --outline --outline-size 4 --scale-vertical 0.4 --badge-filter 192 --output-args=-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p "{save_path}" --skip-drive-waiting --ffmpeg-path E:\VODs\TwitchChatRenderer\dist\win-x64\ffmpeg.exe -j 3 --giphy=true --gif-max-height-percent 25 --prediction-mode StickyTop --poll-mode StickyTop --pinned-chat-mode StickyTop --hype-train-mode ChatScroll --moderation-mode Strikethrough
+[2026-12-01 6:31:56 PM]    at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 6:32:08 PM] [Render Stderr] Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.
+[2026-12-01 6:32:08 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM] [Render Stderr] at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 6:32:08 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM] [Render Stderr] at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 6:32:08 PM] [Render Stderr] at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 6:32:08 PM] [Render] Chat rendering command failed with exit code 3762504530 for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json.
+[2026-12-01 6:32:08 PM] Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.
+[2026-12-01 6:32:08 PM] [Render Complete Output]
+[2026-12-01 6:32:08 PM] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-12-01 6:32:08 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM] [STATUS] - Fetching Images [1/2]
+[2026-12-01 6:32:08 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM]    at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM]    at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 6:32:08 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM]    at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 6:32:08 PM]    at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 6:32:08 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 6:32:08 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:24:30 PM] [PubSub] Prediction resolved on @the_happy_hob: "congregate" -> Winner: "W"
+[2026-12-01 7:54:31 PM] [Manual Render] Initiating manual render for E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json (640x1008)...
+[2026-12-01 7:54:31 PM] [Render] Detected stream format for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json: HEVC / 1440p (Enhanced) [manifest]. Using sync offset: -7s.
+[2026-12-01 7:54:31 PM] [Render] Applied HEVC (-7.5s default) syncOffset of -7s to chat data (4122 comments, 50 broadcast events).
+[2026-12-01 7:54:31 PM] [Render Drift] Applied clock drift compensation (factor: 0.999845, 155 PPM via chat span (12834.0s chat -> 12832.0s video)).
+[2026-12-01 7:54:31 PM] [Render] Bound chat render ending to 12834s (probed VOD: 12832.01s, padded for CLI/WebM rounding parity).
+[2026-12-01 7:54:31 PM] [Render] Smart Dispersion: DISABLED (pure live sub-second chat) for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json.
+[2026-12-01 7:54:31 PM] [Render CLI Command] E:\VODs\TwitchChatRenderer\dist\win-x64\ChatRenderCLI.exe chatrender -i E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\temp_render_1796172871719_91vu99.json -o E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\rendered_3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.webm --chat-width 640 --chat-height 1008 --background-color #33000000 --message-color #ffffff --font Inter --font-size 24 --framerate 60 --collision Overwrite --log-level Status,Warning,Error -e 12834s --highlight-users the_happy_hob --highlight-user-color #C8FF0059 --outline --outline-size 4 --scale-vertical 0.4 --badge-filter 192 --output-args=-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p "{save_path}" --skip-drive-waiting --ffmpeg-path E:\VODs\TwitchChatRenderer\dist\win-x64\ffmpeg.exe -j 3 --giphy=true --gif-max-height-percent 25 --prediction-mode StickyTop --poll-mode StickyTop --pinned-chat-mode StickyTop --hype-train-mode ChatScroll --moderation-mode Strikethrough
+[2026-12-01 7:54:31 PM] [Render] Starting ChatRenderCLI.exe for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json (Attempt 1/3)...
+[2026-12-01 7:54:43 PM] [Render Stderr] Unhandled exception. System.ArgumentNullException: Value cannot be null. (Parameter 'source')
+[2026-12-01 7:54:43 PM] [Render Stderr] at System.Linq.Enumerable.GroupBy[TSource,TKey](IEnumerable`1 source, Func`2 keySelector, IEqualityComparer`1 comparer)
+[2026-12-01 7:54:43 PM] [Render Stderr] at System.Linq.ThrowHelper.ThrowArgumentNullException(ExceptionArgument argument)
+[2026-12-01 7:54:43 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM] [Render Stderr] at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 7:54:43 PM] [Render Stderr] at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 7:54:43 PM] [Render Stderr] at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 7:54:43 PM] [Render] Chat rendering command failed with exit code 3762504530 for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json.
+[2026-12-01 7:54:43 PM] [Render Complete Output]
+[2026-12-01 7:54:43 PM] [STATUS] - Fetching Images [1/2]
+[2026-12-01 7:54:43 PM] Unhandled exception. System.ArgumentNullException: Value cannot be null. (Parameter 'source')
+[2026-12-01 7:54:43 PM]    at System.Linq.ThrowHelper.ThrowArgumentNullException(ExceptionArgument argument)
+[2026-12-01 7:54:43 PM] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-12-01 7:54:43 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM]    at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM]    at System.Linq.Enumerable.GroupBy[TSource,TKey](IEnumerable`1 source, Func`2 keySelector, IEqualityComparer`1 comparer)
+[2026-12-01 7:54:43 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM]    at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 7:54:43 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM]    at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 7:54:43 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:43 PM]    at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 7:54:43 PM] [Render] Preparing for retry 2...
+[2026-12-01 7:54:43 PM] [Render] Starting ChatRenderCLI.exe for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json (Attempt 2/3)...
+[2026-12-01 7:54:43 PM] [Render CLI Command] E:\VODs\TwitchChatRenderer\dist\win-x64\ChatRenderCLI.exe chatrender -i E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\temp_render_1796172871719_91vu99.json -o E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\rendered_3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.webm --chat-width 640 --chat-height 1008 --background-color #33000000 --message-color #ffffff --font Inter --font-size 24 --framerate 60 --collision Overwrite --log-level Status,Warning,Error -e 12834s --highlight-users the_happy_hob --highlight-user-color #C8FF0059 --outline --outline-size 4 --scale-vertical 0.4 --badge-filter 192 --output-args=-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p "{save_path}" --skip-drive-waiting --ffmpeg-path E:\VODs\TwitchChatRenderer\dist\win-x64\ffmpeg.exe -j 3 --giphy=true --gif-max-height-percent 25 --prediction-mode StickyTop --poll-mode StickyTop --pinned-chat-mode StickyTop --hype-train-mode ChatScroll --moderation-mode Strikethrough
+[2026-12-01 7:54:43 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM] [Render Stderr] Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.
+[2026-12-01 7:54:55 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM] [Render Stderr] at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 7:54:55 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM] [Render Stderr] at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 7:54:55 PM] [Render Stderr] at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 7:54:55 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM] [Render] Chat rendering command failed with exit code 3762504530 for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json.
+[2026-12-01 7:54:55 PM] [Render Complete Output]
+[2026-12-01 7:54:55 PM] Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.
+[2026-12-01 7:54:55 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM] [STATUS] - Fetching Images [1/2]
+[2026-12-01 7:54:55 PM] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-12-01 7:54:55 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM]    at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 7:54:55 PM]    at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM]    at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 7:54:55 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 7:54:55 PM] [Render] Starting ChatRenderCLI.exe for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json (Attempt 3/3)...
+[2026-12-01 7:54:55 PM]    at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 7:54:55 PM] [Render CLI Command] E:\VODs\TwitchChatRenderer\dist\win-x64\ChatRenderCLI.exe chatrender -i E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\temp_render_1796172871719_91vu99.json -o E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\rendered_3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.webm --chat-width 640 --chat-height 1008 --background-color #33000000 --message-color #ffffff --font Inter --font-size 24 --framerate 60 --collision Overwrite --log-level Status,Warning,Error -e 12834s --highlight-users the_happy_hob --highlight-user-color #C8FF0059 --outline --outline-size 4 --scale-vertical 0.4 --badge-filter 192 --output-args=-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p "{save_path}" --skip-drive-waiting --ffmpeg-path E:\VODs\TwitchChatRenderer\dist\win-x64\ffmpeg.exe -j 3 --giphy=true --gif-max-height-percent 25 --prediction-mode StickyTop --poll-mode StickyTop --pinned-chat-mode StickyTop --hype-train-mode ChatScroll --moderation-mode Strikethrough
+[2026-12-01 7:54:55 PM] [Render] Preparing for retry 3...
+[2026-12-01 7:55:07 PM] [System] Log verbosity set to Debug (Screen & File: Full Verbose / FFmpeg Diagnostics).
+[2026-12-01 7:55:08 PM] [Render Stderr] Unhandled exception. System.ArgumentNullException: Value cannot be null. (Parameter 'source')
+[2026-12-01 7:55:08 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM] [Render Stderr] at System.Linq.ThrowHelper.ThrowArgumentNullException(ExceptionArgument argument)
+[2026-12-01 7:55:08 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM] [Render Stderr] at System.Linq.Enumerable.GroupBy[TSource,TKey](IEnumerable`1 source, Func`2 keySelector, IEqualityComparer`1 comparer)
+[2026-12-01 7:55:08 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM] [Render Stderr] at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 7:55:08 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM] [Render Stderr] at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 7:55:08 PM] [Render Stderr] at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 7:55:08 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM] [Render] Chat rendering command failed with exit code 3762504530 for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json.
+[2026-12-01 7:55:08 PM] Unhandled exception. System.ArgumentNullException: Value cannot be null. (Parameter 'source')
+[2026-12-01 7:55:08 PM] [Render Complete Output]
+[2026-12-01 7:55:08 PM] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-12-01 7:55:08 PM]    at System.Linq.ThrowHelper.ThrowArgumentNullException(ExceptionArgument argument)
+[2026-12-01 7:55:08 PM]    at System.Linq.Enumerable.GroupBy[TSource,TKey](IEnumerable`1 source, Func`2 keySelector, IEqualityComparer`1 comparer)
+[2026-12-01 7:55:08 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM]    at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM] [STATUS] - Fetching Images [1/2]
+[2026-12-01 7:55:08 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM]    at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 7:55:08 PM]    at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 7:55:08 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:08 PM]    at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 7:55:08 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:38 PM] [Manual Render] Initiating manual render for E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json (640x1008)...
+[2026-12-01 7:55:38 PM] [FFmpeg Probe] E:\VODs\TwitchChatRenderer\dist\win-x64\ffprobe.exe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.mp4
+[2026-12-01 7:55:38 PM] [Render] Detected stream format for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json: HEVC / 1440p (Enhanced) [manifest]. Using sync offset: -7s.
+[2026-12-01 7:55:38 PM] [Render] Applied HEVC (-7.5s default) syncOffset of -7s to chat data (4122 comments, 50 broadcast events).
+[2026-12-01 7:55:39 PM] [Render Drift] Applied clock drift compensation (factor: 0.999845, 155 PPM via chat span (12834.0s chat -> 12832.0s video)).
+[2026-12-01 7:55:39 PM] [Render] Bound chat render ending to 12834s (probed VOD: 12832.01s, padded for CLI/WebM rounding parity).
+[2026-12-01 7:55:39 PM] [Render] Smart Dispersion: DISABLED (pure live sub-second chat) for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json.
+[2026-12-01 7:55:39 PM] [Render CLI Command] E:\VODs\TwitchChatRenderer\dist\win-x64\ChatRenderCLI.exe chatrender -i E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\temp_render_1796172938882_cvtse.json -o E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\rendered_3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.webm --chat-width 640 --chat-height 1008 --background-color #33000000 --message-color #ffffff --font Inter --font-size 24 --framerate 60 --collision Overwrite --log-level Status,Info,Warning,Error,Verbose,Ffmpeg -e 12834s --highlight-users the_happy_hob --highlight-user-color #C8FF0059 --outline --outline-size 4 --scale-vertical 0.4 --badge-filter 192 --output-args=-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p "{save_path}" --skip-drive-waiting --ffmpeg-path E:\VODs\TwitchChatRenderer\dist\win-x64\ffmpeg.exe -j 3 --giphy=true --gif-max-height-percent 25 --prediction-mode StickyTop --poll-mode StickyTop --pinned-chat-mode StickyTop --hype-train-mode ChatScroll --moderation-mode Strikethrough
+[2026-12-01 7:55:39 PM] [Render] Starting ChatRenderCLI.exe for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json (Attempt 1/3)...
+[2026-12-01 7:55:39 PM] [Render Debug] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-12-01 7:55:45 PM] [Render Debug] [INFO] - Loaded 3 of 4 chat GIFs from cache/download - 0 embedded, 3 cached, 0 newly downloaded, 1 unresolved.
+[2026-12-01 7:55:50 PM] [Render Debug] [VERBOSE] - PopcornTime has disallowed flags, skipping. Flags: Private.
+[2026-12-01 7:55:50 PM] [Render Debug] [INFO] - Loaded 69 BetterTTV emotes from cache/download - 69 cached, 0 newly downloaded.
+[2026-12-01 7:55:50 PM] [Render Debug] [INFO] - Loaded 14 FFZ emotes from cache/download - 14 cached, 0 newly downloaded.
+[2026-12-01 7:55:50 PM] [Render Debug] [INFO] - Loaded 402 7TV emotes from cache/download - 402 cached, 0 newly downloaded.
+[2026-12-01 7:55:51 PM] [Render Stderr] Unhandled exception. System.ArgumentNullException: Value cannot be null. (Parameter 'source')
+[2026-12-01 7:55:51 PM] [Render Stderr] at System.Linq.ThrowHelper.ThrowArgumentNullException(ExceptionArgument argument)
+[2026-12-01 7:55:51 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM] [Render Stderr] at System.Linq.Enumerable.GroupBy[TSource,TKey](IEnumerable`1 source, Func`2 keySelector, IEqualityComparer`1 comparer)
+[2026-12-01 7:55:51 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM] [Render Stderr] at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 7:55:51 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM] [Render Stderr] at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 7:55:51 PM] [Render Stderr] at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 7:55:51 PM] [STATUS] - Fetching Images [1/2]
+[2026-12-01 7:55:51 PM] [Render] Chat rendering command failed with exit code 3762504530 for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json.
+[2026-12-01 7:55:51 PM] [Render Complete Output]
+[2026-12-01 7:55:51 PM] [INFO] - Loaded 3 of 4 chat GIFs from cache/download - 0 embedded, 3 cached, 0 newly downloaded, 1 unresolved.
+[2026-12-01 7:55:51 PM] [INFO] - Loaded 69 BetterTTV emotes from cache/download - 69 cached, 0 newly downloaded.
+[2026-12-01 7:55:51 PM] Unhandled exception. System.ArgumentNullException: Value cannot be null. (Parameter 'source')
+[2026-12-01 7:55:51 PM] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-12-01 7:55:51 PM] [INFO] - Loaded 14 FFZ emotes from cache/download - 14 cached, 0 newly downloaded.
+[2026-12-01 7:55:51 PM]    at System.Linq.ThrowHelper.ThrowArgumentNullException(ExceptionArgument argument)
+[2026-12-01 7:55:51 PM] [INFO] - Loaded 402 7TV emotes from cache/download - 402 cached, 0 newly downloaded.
+[2026-12-01 7:55:51 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM]    at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM] [VERBOSE] - PopcornTime has disallowed flags, skipping. Flags: Private.
+[2026-12-01 7:55:51 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM]    at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 7:55:51 PM]    at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 7:55:51 PM]    at System.Linq.Enumerable.GroupBy[TSource,TKey](IEnumerable`1 source, Func`2 keySelector, IEqualityComparer`1 comparer)
+[2026-12-01 7:55:51 PM]    at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 7:55:51 PM] [Render] Starting ChatRenderCLI.exe for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json (Attempt 2/3)...
+[2026-12-01 7:55:51 PM] [Render CLI Command] E:\VODs\TwitchChatRenderer\dist\win-x64\ChatRenderCLI.exe chatrender -i E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\temp_render_1796172938882_cvtse.json -o E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\rendered_3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.webm --chat-width 640 --chat-height 1008 --background-color #33000000 --message-color #ffffff --font Inter --font-size 24 --framerate 60 --collision Overwrite --log-level Status,Info,Warning,Error,Verbose,Ffmpeg -e 12834s --highlight-users the_happy_hob --highlight-user-color #C8FF0059 --outline --outline-size 4 --scale-vertical 0.4 --badge-filter 192 --output-args=-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p "{save_path}" --skip-drive-waiting --ffmpeg-path E:\VODs\TwitchChatRenderer\dist\win-x64\ffmpeg.exe -j 3 --giphy=true --gif-max-height-percent 25 --prediction-mode StickyTop --poll-mode StickyTop --pinned-chat-mode StickyTop --hype-train-mode ChatScroll --moderation-mode Strikethrough
+[2026-12-01 7:55:51 PM] [Render] Preparing for retry 2...
+[2026-12-01 7:55:51 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:55:51 PM] [Render Debug] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-12-01 7:55:56 PM] [Render Debug] [INFO] - Loaded 3 of 4 chat GIFs from cache/download - 0 embedded, 3 cached, 0 newly downloaded, 1 unresolved.
+[2026-12-01 7:56:02 PM] [Render Debug] [VERBOSE] - PopcornTime has disallowed flags, skipping. Flags: Private.
+[2026-12-01 7:56:02 PM] [Render Debug] [INFO] - Loaded 69 BetterTTV emotes from cache/download - 69 cached, 0 newly downloaded.
+[2026-12-01 7:56:02 PM] [Render Debug] [INFO] - Loaded 14 FFZ emotes from cache/download - 14 cached, 0 newly downloaded.
+[2026-12-01 7:56:02 PM] [Render Debug] [INFO] - Loaded 402 7TV emotes from cache/download - 402 cached, 0 newly downloaded.
+[2026-12-01 7:56:02 PM] [Render Stderr] Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.
+[2026-12-01 7:56:02 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM] [Render Stderr] at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 7:56:02 PM] [Render Stderr] at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 7:56:02 PM] [Render Stderr] at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 7:56:02 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM] [Render] Chat rendering command failed with exit code 3762504530 for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json.
+[2026-12-01 7:56:02 PM] [STATUS] - Fetching Images [1/2]
+[2026-12-01 7:56:02 PM] [Render Complete Output]
+[2026-12-01 7:56:02 PM] [INFO] - Loaded 3 of 4 chat GIFs from cache/download - 0 embedded, 3 cached, 0 newly downloaded, 1 unresolved.
+[2026-12-01 7:56:02 PM] [INFO] - Loaded 69 BetterTTV emotes from cache/download - 69 cached, 0 newly downloaded.
+[2026-12-01 7:56:02 PM] [INFO] - Loaded 14 FFZ emotes from cache/download - 14 cached, 0 newly downloaded.
+[2026-12-01 7:56:02 PM] Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.
+[2026-12-01 7:56:02 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM] [INFO] - Loaded 402 7TV emotes from cache/download - 402 cached, 0 newly downloaded.
+[2026-12-01 7:56:02 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM]    at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:02 PM]    at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 7:56:02 PM]    at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 7:56:02 PM]    at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 7:56:02 PM] [Render] Preparing for retry 3...
+[2026-12-01 7:56:02 PM] [Render] Starting ChatRenderCLI.exe for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json (Attempt 3/3)...
+[2026-12-01 7:56:02 PM] [Render CLI Command] E:\VODs\TwitchChatRenderer\dist\win-x64\ChatRenderCLI.exe chatrender -i E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\temp_render_1796172938882_cvtse.json -o E:\VODs\Broadcasts\the_happy_hob_2026-12-01_316264278993\rendered_3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.webm --chat-width 640 --chat-height 1008 --background-color #33000000 --message-color #ffffff --font Inter --font-size 24 --framerate 60 --collision Overwrite --log-level Status,Info,Warning,Error,Verbose,Ffmpeg -e 12834s --highlight-users the_happy_hob --highlight-user-color #C8FF0059 --outline --outline-size 4 --scale-vertical 0.4 --badge-filter 192 --output-args=-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p "{save_path}" --skip-drive-waiting --ffmpeg-path E:\VODs\TwitchChatRenderer\dist\win-x64\ffmpeg.exe -j 3 --giphy=true --gif-max-height-percent 25 --prediction-mode StickyTop --poll-mode StickyTop --pinned-chat-mode StickyTop --hype-train-mode ChatScroll --moderation-mode Strikethrough
+[2026-12-01 7:56:02 PM] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-12-01 7:56:02 PM] [VERBOSE] - PopcornTime has disallowed flags, skipping. Flags: Private.
+[2026-12-01 7:56:02 PM] [Render Debug] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-12-01 7:56:07 PM] [Hermes] Server requested hitless reconnect for @the_happy_hob. Migrating overlay socket...
+[2026-12-01 7:56:08 PM] [Hermes] Migrated & verified 6/6 live broadcast overlay topics for @the_happy_hob (Predictions, Polls, Pinned Messages, Channel Points, Hype Trains, Raids).
+[2026-12-01 7:56:09 PM] [Render Debug] [INFO] - Loaded 3 of 4 chat GIFs from cache/download - 0 embedded, 3 cached, 0 newly downloaded, 1 unresolved.
+[2026-12-01 7:56:14 PM] [Render Debug] [VERBOSE] - PopcornTime has disallowed flags, skipping. Flags: Private.
+[2026-12-01 7:56:14 PM] [Render Debug] [INFO] - Loaded 69 BetterTTV emotes from cache/download - 69 cached, 0 newly downloaded.
+[2026-12-01 7:56:14 PM] [Render Debug] [INFO] -
+[2026-12-01 7:56:14 PM] [Render Debug] Loaded 14 FFZ emotes from cache/download - 14 cached, 0 newly downloaded.
+[2026-12-01 7:56:14 PM] [Render Debug] [INFO] - Loaded 402 7TV emotes from cache/download - 402 cached, 0 newly downloaded.
+[2026-12-01 7:56:14 PM] [Render Stderr] Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.
+[2026-12-01 7:56:14 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM] [Render Stderr] at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM] [Render Stderr] at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 7:56:14 PM] [Render Stderr] at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 7:56:14 PM] [Render Stderr] at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 7:56:14 PM] [Render] Chat rendering command failed with exit code 3762504530 for 3_dark_souls_ii__scholar_of_the_first_sin_2026-12-01.json.
+[2026-12-01 7:56:14 PM] [INFO] - Loaded 3 of 4 chat GIFs from cache/download - 0 embedded, 3 cached, 0 newly downloaded, 1 unresolved.
+[2026-12-01 7:56:14 PM] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-12-01 7:56:14 PM] [Render Complete Output]
+[2026-12-01 7:56:14 PM] [STATUS] - Fetching Images [1/2]
+[2026-12-01 7:56:14 PM] [VERBOSE] - PopcornTime has disallowed flags, skipping. Flags: Private.
+[2026-12-01 7:56:14 PM] [INFO] - Loaded 69 BetterTTV emotes from cache/download - 69 cached, 0 newly downloaded.
+[2026-12-01 7:56:14 PM] [INFO] - Loaded 402 7TV emotes from cache/download - 402 cached, 0 newly downloaded.
+[2026-12-01 7:56:14 PM] Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.
+[2026-12-01 7:56:14 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadgesData(List`1 comments, Int32 streamerId, CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM]    at TwitchDownloaderCore.TwitchHelper.GetChatBadges(List`1 comments, Int32 streamerId, String cacheFolder, ITaskLogger logger, EmbeddedData embeddedData, Boolean offline, CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadAsync(ChatRoot chatRoot, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM]    at TwitchDownloaderCore.Rendering.AssetCatalog.LoadScaledBadgesAsync(List`1 comments, Int32 streamerId, EmbeddedData embeddedData, ITaskProgress progress, CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM]    at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM] [INFO] - Loaded 14 FFZ emotes from cache/download - 14 cached, 0 newly downloaded.
+[2026-12-01 7:56:14 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-12-01 7:56:14 PM]    at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-12-01 7:56:14 PM]    at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-12-01 7:56:14 PM]    at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-12-01 8:10:21 PM] [PubSub] Prediction started on @the_happy_hob: "End of THIS level in less than 10 hits? " (YES (currently on 92 hit) vs NO )
+[2026-12-01 8:12:21 PM] [PubSub] Prediction locked on @the_happy_hob: "End of THIS level in less than 10 hits? "

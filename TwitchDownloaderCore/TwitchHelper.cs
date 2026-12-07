@@ -398,6 +398,11 @@ namespace TwitchDownloaderCore
                 {
                     cancellationToken.ThrowIfCancellationRequested();
 
+                    if (emoteData?.data is not { Length: > 0 })
+                    {
+                        continue;
+                    }
+
                     try
                     {
                         var newEmote = new TwitchEmote(emoteData.data, null, EmoteProvider.ThirdParty, emoteData.imageScale, emoteData.id, emoteData.name, emoteData.isZeroWidth.GetValueOrDefault());
@@ -875,6 +880,11 @@ namespace TwitchDownloaderCore
                 {
                     cancellationToken.ThrowIfCancellationRequested();
 
+                    if (emoteData?.data is not { Length: > 0 })
+                    {
+                        continue;
+                    }
+
                     try
                     {
                         var newEmote = new TwitchEmote(emoteData.data, null, EmoteProvider.FirstParty, emoteData.imageScale, emoteData.id, emoteData.name);
@@ -945,6 +955,67 @@ namespace TwitchDownloaderCore
             return emotes.Values.ToList();
         }
 
+        internal static Dictionary<string, List<TwitchChatBadge>> BuildBadgeLookup(IEnumerable<TwitchChatBadge> rawBadges)
+        {
+            var lookup = new Dictionary<string, List<TwitchChatBadge>>(StringComparer.Ordinal);
+            if (rawBadges is null)
+            {
+                return lookup;
+            }
+
+            foreach (var badge in rawBadges)
+            {
+                if (badge is null || string.IsNullOrWhiteSpace(badge.name) || string.IsNullOrWhiteSpace(badge.version))
+                {
+                    continue;
+                }
+
+                if (!lookup.TryGetValue(badge.name, out var list))
+                {
+                    list = new List<TwitchChatBadge>();
+                    lookup[badge.name] = list;
+                }
+
+                list.Add(badge);
+            }
+
+            return lookup;
+        }
+
+        internal static bool HasMissingChatBadges(List<Comment> comments, Dictionary<string, ChatBadge> loadedBadges)
+        {
+            if (comments is null || comments.Count == 0)
+            {
+                return false;
+            }
+
+            foreach (var comment in comments)
+            {
+                var userBadges = comment?.message?.user_badges;
+                if (userBadges is null || userBadges.Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (var badge in userBadges)
+                {
+                    if (badge is null || string.IsNullOrWhiteSpace(badge._id) || string.IsNullOrWhiteSpace(badge.version))
+                    {
+                        continue;
+                    }
+
+                    if (!loadedBadges.TryGetValue(badge._id, out var existing)
+                        || existing?.VersionsData is null
+                        || !existing.VersionsData.ContainsKey(badge.version))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         public static async Task<List<EmbedChatBadge>> GetChatBadgesData(List<Comment> comments, int streamerId, CancellationToken cancellationToken = new())
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -959,48 +1030,76 @@ namespace TwitchDownloaderCore
             };
             globalBadgeRequest.Headers.Add("Client-ID", "kimne78kx3ncx6brgo4mv6wki5h1ko");
 
-            var subBadgeRequest = new HttpRequestMessage()
+            Task<HttpResponseMessage> globalBadgeResponseTask = httpClient.SendAsync(globalBadgeRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            Task<HttpResponseMessage> subBadgeResponseTask = null;
+
+            if (streamerId > 0)
             {
-                RequestUri = new Uri("https://gql.twitch.tv/gql"),
-                Method = HttpMethod.Post,
-                Content = new StringContent("{\"query\":\"query{user(id: " + streamerId + "){broadcastBadges{imageURL(size:DOUBLE),description,title,setID,version}}}\",\"variables\":{}}", Encoding.UTF8, "application/json")
-            };
-            subBadgeRequest.Headers.Add("Client-ID", "kimne78kx3ncx6brgo4mv6wki5h1ko");
+                var subBadgeRequest = new HttpRequestMessage()
+                {
+                    RequestUri = new Uri("https://gql.twitch.tv/gql"),
+                    Method = HttpMethod.Post,
+                    Content = new StringContent("{\"query\":\"query{user(id: " + streamerId + "){broadcastBadges{imageURL(size:DOUBLE),description,title,setID,version}}}\",\"variables\":{}}", Encoding.UTF8, "application/json")
+                };
+                subBadgeRequest.Headers.Add("Client-ID", "kimne78kx3ncx6brgo4mv6wki5h1ko");
+                subBadgeResponseTask = httpClient.SendAsync(subBadgeRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            }
 
-            using var globalBadgeResponseTask = httpClient.SendAsync(globalBadgeRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            using var subBadgeResponseTask = httpClient.SendAsync(subBadgeRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            Dictionary<string, List<TwitchChatBadge>> globalBadges = new(StringComparer.Ordinal);
+            try
+            {
+                using var globalBadgeResponse = await globalBadgeResponseTask;
+                globalBadgeResponse.EnsureSuccessStatusCode();
+                var globalBadgeObj = await globalBadgeResponse.Content.ReadFromJsonAsync<GqlGlobalBadgeResponse>(cancellationToken: cancellationToken);
+                globalBadges = BuildBadgeLookup(globalBadgeObj?.data?.badges);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Twitch GQL can return HTTP 200 with null data/badges on rate limits or backend errors; continue with any channel badges.
+            }
 
-            using var globalBadgeResponse = await globalBadgeResponseTask;
-            globalBadgeResponse.EnsureSuccessStatusCode();
-            var globalBadges = (await globalBadgeResponse.Content.ReadFromJsonAsync<GqlGlobalBadgeResponse>(cancellationToken: cancellationToken)).data.badges.GroupBy(x => x.name).ToDictionary(x => x.Key, x => x.ToList());
-
-            using var subBadgeResponse = await subBadgeResponseTask;
-            subBadgeResponse.EnsureSuccessStatusCode();
-            var subBadges = (await subBadgeResponse.Content.ReadFromJsonAsync<GqlSubBadgeResponse>(cancellationToken: cancellationToken)).data.user.badges.GroupBy(x => x.name).ToDictionary(x => x.Key, x => x.ToList());
+            Dictionary<string, List<TwitchChatBadge>> subBadges = new(StringComparer.Ordinal);
+            if (subBadgeResponseTask is not null)
+            {
+                try
+                {
+                    using var subBadgeResponse = await subBadgeResponseTask;
+                    subBadgeResponse.EnsureSuccessStatusCode();
+                    var subBadgeObj = await subBadgeResponse.Content.ReadFromJsonAsync<GqlSubBadgeResponse>(cancellationToken: cancellationToken);
+                    subBadges = BuildBadgeLookup(subBadgeObj?.data?.user?.badges);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // Continue with global/embedded badges if channel badge lookup fails.
+                }
+            }
 
             List<EmbedChatBadge> badges = new List<EmbedChatBadge>();
 
             // Track exact (badge._id, badge.version) pairs used in comments so we only fetch and decode versions that are actually drawn
             var usedVersionsByBadge = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-            foreach (var comment in comments)
+            if (comments is not null)
             {
-                if (comment.message?.user_badges is null)
-                    continue;
-
-                foreach (var badge in comment.message.user_badges)
+                foreach (var comment in comments)
                 {
-                    if (string.IsNullOrWhiteSpace(badge._id) || string.IsNullOrWhiteSpace(badge.version))
+                    if (comment?.message?.user_badges is null)
                         continue;
 
-                    if (!globalBadges.ContainsKey(badge._id) && !subBadges.ContainsKey(badge._id))
-                        continue;
-
-                    if (!usedVersionsByBadge.TryGetValue(badge._id, out var versionSet))
+                    foreach (var badge in comment.message.user_badges)
                     {
-                        versionSet = new HashSet<string>(StringComparer.Ordinal);
-                        usedVersionsByBadge[badge._id] = versionSet;
+                        if (badge is null || string.IsNullOrWhiteSpace(badge._id) || string.IsNullOrWhiteSpace(badge.version))
+                            continue;
+
+                        if (!globalBadges.ContainsKey(badge._id) && !subBadges.ContainsKey(badge._id))
+                            continue;
+
+                        if (!usedVersionsByBadge.TryGetValue(badge._id, out var versionSet))
+                        {
+                            versionSet = new HashSet<string>(StringComparer.Ordinal);
+                            usedVersionsByBadge[badge._id] = versionSet;
+                        }
+                        versionSet.Add(badge.version);
                     }
-                    versionSet.Add(badge.version);
                 }
             }
 
@@ -1061,9 +1160,29 @@ namespace TwitchDownloaderCore
                 {
                     cancellationToken.ThrowIfCancellationRequested();
 
+                    if (data?.versions is null || data.versions.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    Dictionary<string, ChatBadgeData> validVersions = null;
+                    foreach (var (versionName, versionData) in data.versions)
+                    {
+                        if (versionData is not null && (versionData.Codec is not null || versionData.bytes is { Length: > 0 }))
+                        {
+                            validVersions ??= new Dictionary<string, ChatBadgeData>(data.versions.Count);
+                            validVersions[versionName] = versionData;
+                        }
+                    }
+
+                    if (validVersions is null || validVersions.Count == 0)
+                    {
+                        continue;
+                    }
+
                     try
                     {
-                        ChatBadge newBadge = new ChatBadge(data.name, data.versions);
+                        ChatBadge newBadge = new ChatBadge(data.name, validVersions);
 
                         if (!badges.TryAdd(data.name, newBadge))
                         {
@@ -1078,19 +1197,28 @@ namespace TwitchDownloaderCore
                 }
             }
 
-            // Directly return if we are in offline, no need for a network request
-            if (offline)
+            // Directly return if we are offline or if all badges referenced in comments are already embedded
+            if (offline || (comments is not null && !HasMissingChatBadges(comments, badges)))
             {
                 return badges.Values.ToList();
             }
 
-            List<EmbedChatBadge> badgesData = await GetChatBadgesData(comments, streamerId, cancellationToken);
+            List<EmbedChatBadge> badgesData;
+            try
+            {
+                badgesData = await GetChatBadgesData(comments, streamerId, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger?.LogWarning($"Failed to fetch Twitch chat badges from GQL, continuing with embedded badges: {ex.Message}");
+                return badges.Values.ToList();
+            }
 
             DirectoryInfo badgeFolder = new DirectoryInfo(Path.Combine(cacheFolder, "badges"));
             if (!badgeFolder.Exists)
                 badgeFolder = CreateDirectory(badgeFolder.FullName);
 
-            var pendingBadges = badgesData.Where(b => !badges.ContainsKey(b.name)).ToList();
+            var pendingBadges = badgesData.Where(b => b is not null && !string.IsNullOrWhiteSpace(b.name) && !badges.ContainsKey(b.name)).ToList();
             if (pendingBadges.Count > 0)
             {
                 var loadedBadges = new ChatBadge[pendingBadges.Count];
@@ -1103,9 +1231,19 @@ namespace TwitchDownloaderCore
                         var badge = pendingBadges[index];
                         try
                         {
+                            if (badge.versions is null || badge.versions.Count == 0)
+                            {
+                                return;
+                            }
+
                             Dictionary<string, ChatBadgeData> versions = new(badge.versions.Count);
                             foreach (var (version, data) in badge.versions)
                             {
+                                if (string.IsNullOrWhiteSpace(data?.url))
+                                {
+                                    continue;
+                                }
+
                                 string id = data.url.GetNthOccurrence('/', ^2).ToString();
                                 var (bytes, codec, _) = await GetImageInternalAsync(badgeFolder, data.url, id, 2, "png", false, logger, ct);
                                 if (bytes is null)
@@ -1155,16 +1293,31 @@ namespace TwitchDownloaderCore
                 {
                     cancellationToken.ThrowIfCancellationRequested();
 
+                    if (data?.tierList is null || data.tierList.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    List<KeyValuePair<int, TwitchEmote>> tierList = new List<KeyValuePair<int, TwitchEmote>>();
                     try
                     {
-                        List<KeyValuePair<int, TwitchEmote>> tierList = new List<KeyValuePair<int, TwitchEmote>>();
-                        CheerEmote newEmote = new CheerEmote() { prefix = data.prefix, tierList = tierList };
                         foreach (var (cost, cheermote) in data.tierList)
                         {
+                            if (cheermote?.data is not { Length: > 0 })
+                            {
+                                continue;
+                            }
+
                             var tierEmote = new TwitchEmote(cheermote.data, null, EmoteProvider.FirstParty, cheermote.imageScale, cheermote.id, cheermote.name);
                             tierList.Add(new KeyValuePair<int, TwitchEmote>(cost, tierEmote));
                         }
 
+                        if (tierList.Count == 0)
+                        {
+                            continue;
+                        }
+
+                        CheerEmote newEmote = new CheerEmote() { prefix = data.prefix, tierList = tierList };
                         if (!bits.TryAdd(data.prefix, newEmote))
                         {
                             newEmote.Dispose();
@@ -1173,6 +1326,10 @@ namespace TwitchDownloaderCore
                     }
                     catch (Exception e)
                     {
+                        foreach (var (_, tierEmote) in tierList)
+                        {
+                            tierEmote?.Dispose();
+                        }
                         logger.LogVerbose($"An exception occurred while loading embedded cheermote '{data.prefix}': {e.Message}.");
                     }
                 }
@@ -1203,16 +1360,25 @@ namespace TwitchDownloaderCore
                 }
             }
 
-            var request = new HttpRequestMessage()
+            GqlCheerResponse cheerResponse;
+            try
             {
-                RequestUri = new Uri("https://gql.twitch.tv/gql"),
-                Method = HttpMethod.Post,
-                Content = new StringContent("{\"query\":\"query{cheerConfig{groups{nodes{id, prefix, tiers{bits}}, templateURL}},user(id:\\\"" + channelId + "\\\"){cheer{cheerGroups{nodes{id,prefix,tiers{bits}},templateURL}}}}\",\"variables\":{}}", Encoding.UTF8, "application/json")
-            };
-            request.Headers.Add("Client-ID", "kimne78kx3ncx6brgo4mv6wki5h1ko");
-            using var cheerResponseMessage = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            cheerResponseMessage.EnsureSuccessStatusCode();
-            var cheerResponse = await cheerResponseMessage.Content.ReadFromJsonAsync<GqlCheerResponse>(cancellationToken: cancellationToken);
+                var request = new HttpRequestMessage()
+                {
+                    RequestUri = new Uri("https://gql.twitch.tv/gql"),
+                    Method = HttpMethod.Post,
+                    Content = new StringContent("{\"query\":\"query{cheerConfig{groups{nodes{id, prefix, tiers{bits}}, templateURL}},user(id:\\\"" + channelId + "\\\"){cheer{cheerGroups{nodes{id,prefix,tiers{bits}},templateURL}}}}\",\"variables\":{}}", Encoding.UTF8, "application/json")
+                };
+                request.Headers.Add("Client-ID", "kimne78kx3ncx6brgo4mv6wki5h1ko");
+                using var cheerResponseMessage = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                cheerResponseMessage.EnsureSuccessStatusCode();
+                cheerResponse = await cheerResponseMessage.Content.ReadFromJsonAsync<GqlCheerResponse>(cancellationToken: cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger?.LogWarning($"Failed to fetch Twitch cheer bits from GQL, continuing with embedded bits: {ex.Message}");
+                return bits.Values.ToList();
+            }
 
             DirectoryInfo bitFolder = new DirectoryInfo(Path.Combine(cacheFolder, "bits"));
             if (!bitFolder.Exists)
@@ -1222,16 +1388,25 @@ namespace TwitchDownloaderCore
             {
                 List<CheerGroup> groupList = new List<CheerGroup>();
 
-                foreach (CheerGroup group in cheerResponse.data.cheerConfig.groups)
+                if (cheerResponse.data.cheerConfig?.groups != null)
                 {
-                    groupList.Add(group);
+                    foreach (CheerGroup group in cheerResponse.data.cheerConfig.groups)
+                    {
+                        if (group?.nodes != null)
+                        {
+                            groupList.Add(group);
+                        }
+                    }
                 }
 
                 if (cheerResponse.data.user?.cheer?.cheerGroups != null)
                 {
                     foreach (var group in cheerResponse.data.user.cheer.cheerGroups)
                     {
-                        groupList.Add(group);
+                        if (group?.nodes != null)
+                        {
+                            groupList.Add(group);
+                        }
                     }
                 }
 
@@ -1460,7 +1635,7 @@ namespace TwitchDownloaderCore
             return fileSystemInfo;
         }
 
-        public static async Task<GqlUserInfoResponse> GetUserInfo(IEnumerable<string> idList)
+        public static async Task<GqlUserInfoResponse> GetUserInfo(IEnumerable<string> idList, CancellationToken cancellationToken = default)
         {
             var sanitizedIds = (idList ?? [])
                 .Where(static id => !string.IsNullOrWhiteSpace(id) && id.All(char.IsAsciiDigit))
@@ -1480,9 +1655,9 @@ namespace TwitchDownloaderCore
                 Content = new StringContent("{\"query\":\"query{users(ids:[" + string.Join(",", sanitizedIds) + "]){id,displayName,login,createdAt,updatedAt,description,profileImageURL(width:70)}}\",\"variables\":{}}", Encoding.UTF8, "application/json")
             };
             request.Headers.Add("Client-ID", "kimne78kx3ncx6brgo4mv6wki5h1ko");
-            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             response.EnsureSuccessStatusCode();
-            return await response.Content.ReadFromJsonAsync<GqlUserInfoResponse>();
+            return await response.Content.ReadFromJsonAsync<GqlUserInfoResponse>(cancellationToken: cancellationToken);
         }
 
         /// <summary>

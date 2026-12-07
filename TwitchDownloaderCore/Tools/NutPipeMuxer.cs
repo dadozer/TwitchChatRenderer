@@ -119,7 +119,6 @@ namespace TwitchDownloaderCore.Tools
             pLen += WriteFrameCodeGroup(payload[pLen..], InvalidFrameFlags, count: 253);
 
             pLen += WriteVarUInt(payload[pLen..], 0);              // header_count_minus1 = 0
-            pLen += WriteVarUInt(payload[pLen..], 0);              // main_flags = 0
 
             WritePacket(stream, MainStartcode, payload[..pLen]);
 
@@ -141,6 +140,7 @@ namespace TwitchDownloaderCore.Tools
             pLen += WriteVarUInt(payload[pLen..], 0);              // colorspace_type = 0 (unknown / signaled by codec)
 
             WritePacket(stream, StreamStartcode, payload[..pLen]);
+            stream.Flush();
         }
 
         /// <summary>

@@ -2,6 +2,7 @@ using SkiaSharp;
 using TwitchDownloaderCore.Chat;
 using TwitchDownloaderCore.Extensions;
 using TwitchDownloaderCore.Models;
+using TwitchDownloaderCore.Rendering;
 using TwitchDownloaderCore.TwitchObjects;
 
 namespace TwitchDownloaderCore.Options
@@ -31,6 +32,7 @@ namespace TwitchDownloaderCore.Options
         public int SectionHeight => (int)(40 * ReferenceScale * SectionHeightScale);
         public bool Timestamp { get; set; }
         public int Framerate { get; set; }
+        public bool VariableFramerate { get; set; } = false;
         public double UpdateRate { get; set; }
         public int UpdateFrame => Math.Max(1, (int)(UpdateRate * Framerate));
         public bool GenerateMask { get; set; }
@@ -99,6 +101,8 @@ namespace TwitchDownloaderCore.Options
         public bool GiphyGifs { get; set; } = true;
         /// <summary>Number of parallel FFmpeg encoding segments to run simultaneously. 0 = automatic scaling based on CPU core count, 1 = single-process rendering.</summary>
         public int ParallelJobs { get; set; } = 0;
+        /// <summary>Optional IPC pause/resume/cancel execution controller attached by external hosts.</summary>
+        public RenderExecutionController ExecutionController { get; set; }
 
         // v2.0-extended Broadcast & Chat Event Options
         public OverlayWidgetMode PredictionMode { get; set; } = OverlayWidgetMode.StickyTop;

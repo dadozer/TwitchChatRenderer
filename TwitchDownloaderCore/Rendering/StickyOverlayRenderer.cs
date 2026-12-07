@@ -557,10 +557,7 @@ namespace TwitchDownloaderCore.Rendering
             {
                 bool isLocked = tracker.Prediction.Status is "LOCKED" or "RESOLVE_PENDING";
                 bool isOpen = tracker.Prediction.Status == "ACTIVE";
-                int outcomeCount = Math.Clamp(tracker.Prediction.Outcomes.Count, 2, 10);
-                int h = isOpen
-                    ? (int)Math.Round(baseRowH * (0.82 + outcomeCount * 0.56))
-                    : (int)Math.Round(baseRowH * 1.45);
+                int h = ComputePredictionWidgetHeight(tracker.Prediction.Status, tracker.Prediction.Outcomes.Count, baseRowH);
                 candidates.Add((isLocked ? StickyWidgetKind.PredictionLocked : StickyWidgetKind.PredictionOpenOrResolved, h));
                 if (isOpen)
                 {
@@ -660,6 +657,24 @@ namespace TwitchDownloaderCore.Rendering
             return totalHeight;
         }
 
+        internal static int ComputePredictionWidgetHeight(string status, int rawOutcomeCount, int baseRowH)
+        {
+            int outcomeCount = Math.Clamp(rawOutcomeCount, 2, 10);
+            if (string.Equals(status, "ACTIVE", StringComparison.Ordinal))
+            {
+                return (int)Math.Round(baseRowH * (0.82 + outcomeCount * 0.56));
+            }
+
+            bool isLocked = status is "LOCKED" or "RESOLVE_PENDING";
+            if (isLocked && outcomeCount > 2)
+            {
+                int gridRows = (outcomeCount + 1) / 2;
+                return (int)Math.Round(baseRowH * (0.78 + gridRows * 0.48));
+            }
+
+            return (int)Math.Round(baseRowH * 1.45);
+        }
+
         private void DrawStickyPredictionWidget(SKCanvas canvas, ActivePredictionState pred, int topY, int height, double currentTimeSeconds, SectionRenderContext ctx)
         {
             int width = _options.ChatWidth;
@@ -676,6 +691,9 @@ namespace TwitchDownloaderCore.Rendering
             subFont.Color = new SKColor(0xFFADADB8);
 
             bool isOpen = pred.Status == "ACTIVE";
+            bool isLocked = pred.Status is "LOCKED" or "RESOLVE_PENDING";
+            bool isCanceled = pred.Status == "CANCELED";
+            bool isResolved = pred.Status == "RESOLVED";
             string statusTag = pred.Status switch
             {
                 "LOCKED" or "RESOLVE_PENDING" => "LOCKED",
@@ -752,6 +770,77 @@ namespace TwitchDownloaderCore.Rendering
                 return;
             }
 
+            if (isLocked && pred.Outcomes.Count > 2)
+            {
+                int outcomeCount = Math.Clamp(pred.Outcomes.Count, 3, 10);
+                int gridRows = (outcomeCount + 1) / 2;
+                float headerRegionH = Math.Max(14f, height * (0.76f / (0.76f + gridRows * 0.48f)));
+                float lockedRow1Baseline = topY + headerRegionH * 0.74f;
+
+                _layout.DrawSingleLineTextDirect(canvas, statusTag, width - padX - subFont.MeasureText(statusTag), lockedRow1Baseline, subFont, ctx, _assets);
+
+                string lockedHeaderText = $"🔮 {pred.Title}";
+                string lockedClippedHeader = TextLayoutEngine.TruncateSingleLine(lockedHeaderText, titleFont, Math.Max(30, width - padX * 2 - (int)subFont.MeasureText(statusTag) - padX));
+                _layout.DrawSingleLineTextDirect(canvas, lockedClippedHeader, padX + 4, lockedRow1Baseline, titleFont, ctx, _assets);
+
+                float gridTop = topY + headerRegionH;
+                float gridHeight = Math.Max(12f, height - headerRegionH - 3f);
+                float rowSlotHeight = gridHeight / gridRows;
+                float cellBarHeight = Math.Max(8f, rowSlotHeight * 0.82f);
+                float gridLeft = padX + 4;
+                float gridTotalWidth = Math.Max(40f, width - gridLeft - padX);
+                float colGap = Math.Max(4f, Math.Min(8f, padX * 0.65f));
+                float colWidth = Math.Max(18f, (gridTotalWidth - colGap) * 0.5f);
+
+                using var gridFont = ctx.MessageFont.Clone();
+                gridFont.TextSize = (float)Math.Max(8, _options.FontSize * 0.68);
+                gridFont.Color = SKColors.White;
+
+                SKRect capBounds = new();
+                gridFont.MeasureText("H", ref capBounds);
+                float capH = capBounds.Height > 1f ? capBounds.Height : gridFont.TextSize * 0.72f;
+
+                using var trackPaint = new SKPaint { Color = new SKColor(0xFF2D2D35), IsAntialias = true };
+                using var blueFillPaint = new SKPaint { Color = new SKColor(0xFF387AFF), IsAntialias = true };
+                using var pinkFillPaint = new SKPaint { Color = new SKColor(0xFFF5009B), IsAntialias = true };
+
+                float cellPadX = Math.Max(4f, Math.Min(6f, colWidth * 0.04f));
+
+                for (int i = 0; i < outcomeCount; i++)
+                {
+                    var outcome = pred.Outcomes[i];
+                    int row = i / 2;
+                    int col = i & 1;
+
+                    int pct = totalPoints > 0 ? (int)Math.Round(outcome.TotalPoints * 100.0 / totalPoints) : 0;
+                    bool isPink = string.Equals(outcome.Color, "PINK", StringComparison.OrdinalIgnoreCase);
+
+                    float cellLeft = col == 0 ? gridLeft : gridLeft + colWidth + colGap;
+                    float slotTop = gridTop + row * rowSlotHeight;
+                    float curBarTop = slotTop + (rowSlotHeight - cellBarHeight) * 0.5f;
+
+                    canvas.DrawRoundRect(cellLeft, curBarTop, colWidth, cellBarHeight, 3f, 3f, trackPaint);
+
+                    if (pct > 0)
+                    {
+                        float fillW = colWidth * Math.Clamp(pct / 100f, 0.02f, 1.0f);
+                        canvas.DrawRoundRect(cellLeft, curBarTop, fillW, cellBarHeight, 3f, 3f, isPink ? pinkFillPaint : blueFillPaint);
+                    }
+
+                    string rightPctText = $"{pct}%";
+                    float rightPctWidth = gridFont.MeasureText(rightPctText);
+                    float textBaseline = curBarTop + (cellBarHeight + capH) * 0.5f;
+
+                    int maxTitleWidth = Math.Max(14, (int)(colWidth - rightPctWidth - cellPadX * 2f - 4f));
+                    string clippedTitle = TextLayoutEngine.TruncateSingleLine(outcome.Title, gridFont, maxTitleWidth);
+
+                    _layout.DrawSingleLineTextDirect(canvas, clippedTitle, cellLeft + cellPadX, textBaseline, gridFont, ctx, _assets);
+                    _layout.DrawSingleLineTextDirect(canvas, rightPctText, cellLeft + colWidth - rightPctWidth - cellPadX, textBaseline, gridFont, ctx, _assets);
+                }
+
+                return;
+            }
+
             float statusWidth = subFont.MeasureText(statusTag) + padX;
             float row1Baseline = topY + height * 0.40f;
             _layout.DrawSingleLineTextDirect(canvas, statusTag, width - padX - subFont.MeasureText(statusTag), row1Baseline, subFont, ctx, _assets);
@@ -760,27 +849,77 @@ namespace TwitchDownloaderCore.Rendering
             string clippedHeader = TextLayoutEngine.TruncateSingleLine(headerText, titleFont, Math.Max(30, width - padX * 2 - (int)statusWidth));
             _layout.DrawSingleLineTextDirect(canvas, clippedHeader, padX + 4, row1Baseline, titleFont, ctx, _assets);
 
-            var o1 = pred.Outcomes.Count > 0 ? pred.Outcomes[0] : new StickyPredictionOutcome("1", "Yes", "BLUE", 0, 0);
-            var o2 = pred.Outcomes.Count > 1 ? pred.Outcomes[1] : new StickyPredictionOutcome("2", "No", "PINK", 0, 0);
-
-            if (pred.Status == "RESOLVED" && !string.IsNullOrEmpty(pred.WinningOutcomeId)
-                && !string.Equals(o1.Id, pred.WinningOutcomeId, StringComparison.Ordinal)
-                && !string.Equals(o2.Id, pred.WinningOutcomeId, StringComparison.Ordinal))
-            {
-                var winningOutcome = pred.Outcomes.FirstOrDefault(o => string.Equals(o.Id, pred.WinningOutcomeId, StringComparison.Ordinal));
-                if (winningOutcome is not null)
-                {
-                    o1 = winningOutcome;
-                }
-            }
-
-            int pct1 = totalPoints > 0 ? (int)Math.Round(o1.TotalPoints * 100.0 / totalPoints) : 50;
-            int pct2 = totalPoints > 0 ? (pred.Outcomes.Count <= 2 ? 100 - pct1 : (int)Math.Round(o2.TotalPoints * 100.0 / totalPoints)) : 50;
-
             float barTop = topY + height * 0.54f;
             float barHeight = Math.Max(8f, height * 0.34f);
             float barLeft = padX + 4;
             float barTotalWidth = Math.Max(20f, width - barLeft - padX);
+            float barTextBaseline = barTop + barHeight * 0.76f;
+
+            if (isCanceled)
+            {
+                using var canceledTrackPaint = new SKPaint { Color = new SKColor(0xFF3A3A44), IsAntialias = true };
+                canvas.DrawRoundRect(barLeft, barTop, barTotalWidth, barHeight, 4f, 4f, canceledTrackPaint);
+
+                subFont.Color = new SKColor(0xFFD4D4DC);
+                string canceledLabel = TextLayoutEngine.TruncateSingleLine("Prediction canceled — points refunded", subFont, Math.Max(20, (int)(barTotalWidth - 12)));
+                _layout.DrawSingleLineTextDirect(canvas, canceledLabel, barLeft + 6, barTextBaseline, subFont, ctx, _assets);
+                return;
+            }
+
+            if (isResolved && pred.Outcomes.Count > 2)
+            {
+                StickyPredictionOutcome winner = pred.Outcomes[0];
+                if (!string.IsNullOrEmpty(pred.WinningOutcomeId))
+                {
+                    var matched = pred.Outcomes.FirstOrDefault(o => string.Equals(o.Id, pred.WinningOutcomeId, StringComparison.Ordinal));
+                    if (matched is not null)
+                    {
+                        winner = matched;
+                    }
+                }
+                else
+                {
+                    for (int i = 1; i < pred.Outcomes.Count; i++)
+                    {
+                        if (pred.Outcomes[i].TotalPoints > winner.TotalPoints)
+                        {
+                            winner = pred.Outcomes[i];
+                        }
+                    }
+                }
+
+                int winPct = totalPoints > 0 ? (int)Math.Round(winner.TotalPoints * 100.0 / totalPoints) : 0;
+
+                using var resolvedTrackPaint = new SKPaint { Color = new SKColor(0xFF2D2D35), IsAntialias = true };
+                using var resolvedWinnerPaint = new SKPaint { Color = new SKColor(0xFF00A86B), IsAntialias = true };
+
+                canvas.DrawRoundRect(barLeft, barTop, barTotalWidth, barHeight, 4f, 4f, resolvedTrackPaint);
+                if (totalPoints == 0)
+                {
+                    canvas.DrawRoundRect(barLeft, barTop, barTotalWidth, barHeight, 4f, 4f, resolvedWinnerPaint);
+                }
+                else if (winPct > 0)
+                {
+                    float winFillW = barTotalWidth * Math.Clamp(winPct / 100f, 0.02f, 1.0f);
+                    canvas.DrawRoundRect(barLeft, barTop, winFillW, barHeight, 4f, 4f, resolvedWinnerPaint);
+                }
+
+                subFont.Color = SKColors.White;
+                string rightPctText = $"{winPct}%";
+                float rightPctWidth = subFont.MeasureText(rightPctText);
+                int maxWinnerWidth = Math.Max(20, (int)(barTotalWidth - rightPctWidth - 18));
+                string winnerLabel = TextLayoutEngine.TruncateSingleLine($"✓ {winner.Title}", subFont, maxWinnerWidth);
+
+                _layout.DrawSingleLineTextDirect(canvas, winnerLabel, barLeft + 6, barTextBaseline, subFont, ctx, _assets);
+                _layout.DrawSingleLineTextDirect(canvas, rightPctText, barLeft + barTotalWidth - rightPctWidth - 6, barTextBaseline, subFont, ctx, _assets);
+                return;
+            }
+
+            var o1 = pred.Outcomes.Count > 0 ? pred.Outcomes[0] : new StickyPredictionOutcome("1", "Yes", "BLUE", 0, 0);
+            var o2 = pred.Outcomes.Count > 1 ? pred.Outcomes[1] : new StickyPredictionOutcome("2", "No", "PINK", 0, 0);
+
+            int pct1 = totalPoints > 0 ? (int)Math.Round(o1.TotalPoints * 100.0 / totalPoints) : 50;
+            int pct2 = totalPoints > 0 ? 100 - pct1 : 50;
 
             using var bluePaint = new SKPaint { Color = new SKColor(0xFF387AFF), IsAntialias = true };
             using var pinkPaint = new SKPaint { Color = new SKColor(0xFFF5009B), IsAntialias = true };
@@ -796,13 +935,12 @@ namespace TwitchDownloaderCore.Rendering
             }
 
             subFont.Color = SKColors.White;
-            bool o1Won = pred.Status == "RESOLVED" && string.Equals(pred.WinningOutcomeId, o1.Id, StringComparison.Ordinal);
-            bool o2Won = pred.Status == "RESOLVED" && string.Equals(pred.WinningOutcomeId, o2.Id, StringComparison.Ordinal);
+            bool o1Won = isResolved && string.Equals(pred.WinningOutcomeId, o1.Id, StringComparison.Ordinal);
+            bool o2Won = isResolved && string.Equals(pred.WinningOutcomeId, o2.Id, StringComparison.Ordinal);
 
             string leftLabel = $"{(o1Won ? "✓ " : "")}{o1.Title} ({pct1}%)";
             string rightLabel = $"{(o2Won ? "✓ " : "")}{o2.Title} ({pct2}%)";
 
-            float barTextBaseline = barTop + barHeight * 0.76f;
             string clippedLeft = TextLayoutEngine.TruncateSingleLine(leftLabel, subFont, (int)(barTotalWidth * 0.48f));
             string clippedRight = TextLayoutEngine.TruncateSingleLine(rightLabel, subFont, (int)(barTotalWidth * 0.48f));
 

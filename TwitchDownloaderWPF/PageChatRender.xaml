@@ -24,7 +24,7 @@
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="1.45*"/>
             <ColumnDefinition Width="20"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
@@ -317,21 +317,113 @@
                 <Button fa:Awesome.Content="Solid_Cog" x:Name="btnSettings" Height="26" Width="40" Margin="4,0,0,0" Click="btnSettings_Click" Background="{DynamicResource AppElementBackground}" BorderBrush="{DynamicResource AppElementBorder}" Foreground="{DynamicResource AppText}"/>
             </StackPanel>
         </StackPanel>
-        <StackPanel Grid.Column="4" Grid.Row="2" Grid.RowSpan="2">
-            <TextBlock Text="Live Preview:" Foreground="{DynamicResource AppText}"/>
-            <Border Margin="0,3,0,8" Height="185" Background="{DynamicResource AppElementBackground}" BorderBrush="{DynamicResource AppElementBorder}" BorderThickness="1" ClipToBounds="True">
-                <Image x:Name="imgPreview" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Bottom" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+        <Grid Grid.Column="4" Grid.Row="2" Grid.RowSpan="2" Margin="0,0,0,6">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*" MinHeight="185"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="105"/>
+            </Grid.RowDefinitions>
+
+            <!-- Preview Header -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,3">
+                <Button x:Name="btnPreviewPopOut" DockPanel.Dock="Right" Width="26" Height="22" ToolTip="Open full-size Preview Inspector"
+                        Click="BtnPreviewPopOut_Click"
+                        Background="{DynamicResource AppElementBackground}" BorderBrush="{DynamicResource AppElementBorder}" Foreground="{DynamicResource AppText}">
+                    <fa:SvgAwesome Icon="Solid_Expand" Width="11" Height="11" Foreground="{DynamicResource AppText}"/>
+                </Button>
+                <Border DockPanel.Dock="Right" Margin="0,0,5,0" Padding="6,1" CornerRadius="3" VerticalAlignment="Center"
+                        Background="{DynamicResource AppElementBackground}" BorderBrush="{DynamicResource AppElementBorder}" BorderThickness="1">
+                    <TextBlock x:Name="txtPreviewSource" Text="Sample Chat" FontSize="10" Foreground="{DynamicResource AppText}" Opacity="0.85"/>
+                </Border>
+                <TextBlock Text="Render Preview:" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+            </DockPanel>
+
+            <!-- Preview Viewport -->
+            <Border Grid.Row="1" Margin="0,0,0,4" Background="{DynamicResource AppElementBackground}" BorderBrush="{DynamicResource AppElementBorder}" BorderThickness="1" ClipToBounds="True">
+                <Grid>
+                    <Image x:Name="imgPreview" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <Border x:Name="borderPreviewLoading" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="5" Padding="6,3" CornerRadius="3" Background="#CC141418">
+                        <TextBlock x:Name="txtPreviewLoading" Text="Rendering..." Foreground="White" FontSize="10"/>
+                    </Border>
+                </Grid>
             </Border>
-            <TextBlock Text="Log:" Foreground="{DynamicResource AppText}"/>
-            <RichTextBox Margin="0,3" IsReadOnly="True" Name="textLog" Height="150" VerticalScrollBarVisibility="Auto" Background="{DynamicResource AppElementBackground}" BorderBrush="{DynamicResource AppElementBorder}" Foreground="{DynamicResource AppText}">
+
+            <!-- Scrubber & Position Controls -->
+            <StackPanel Grid.Row="2" Margin="0,0,0,4">
+                <Slider x:Name="sliderPreviewPos" Minimum="0" Maximum="100" Value="25" IsMoveToPointEnabled="True"
+                        ValueChanged="SliderPreviewPos_ValueChanged"
+                        Thumb.DragStarted="SliderPreviewPos_DragStarted"
+                        Thumb.DragCompleted="SliderPreviewPos_DragCompleted"/>
+                <DockPanel Margin="0,2,0,0">
+                    <Button x:Name="btnPreviewAuto" DockPanel.Dock="Right" Content="Auto" Height="22" Padding="7,0" Margin="4,0,0,0" FontSize="11"
+                            ToolTip="Jump to an active chat moment" Click="BtnPreviewAuto_Click"
+                            Background="{DynamicResource ActionButtonBackground}" BorderBrush="{DynamicResource ActionButtonBorder}" Foreground="{DynamicResource ActionButtonText}"/>
+                    <TextBox x:Name="textPreviewJump" DockPanel.Dock="Right" Width="66" Height="22" FontSize="11" Padding="4,2"
+                             ToolTip="Enter % (e.g. 25%) or timestamp (e.g. 12m30s, 00:12:30) and press Enter"
+                             KeyDown="TextPreviewJump_KeyDown" LostFocus="TextPreviewJump_LostFocus"
+                             Background="{DynamicResource AppElementBackground}" BorderBrush="{DynamicResource AppElementBorder}" Foreground="{DynamicResource AppText}"/>
+                    <TextBlock x:Name="txtPreviewTime" Text="25% • 00:00:12" FontFamily="Consolas" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+                </DockPanel>
+            </StackPanel>
+
+            <!-- Mode, Playback & Save Controls -->
+            <StackPanel Grid.Row="3" Margin="0,0,0,6">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ToggleButton Grid.Column="0" x:Name="btnPreviewStatic" Content="Static" IsChecked="True" Height="24" Padding="7,0" FontSize="11"
+                                  Click="BtnPreviewStatic_Click"
+                                  Background="{DynamicResource AppElementBackground}" BorderBrush="{DynamicResource AppElementBorder}" Foreground="{DynamicResource AppText}"/>
+                    <ToggleButton Grid.Column="1" x:Name="btnPreviewClip" Content="5s Clip" IsChecked="False" Height="24" Padding="7,0" Margin="3,0,0,0" FontSize="11"
+                                  Click="BtnPreviewClip_Click"
+                                  Background="{DynamicResource AppElementBackground}" BorderBrush="{DynamicResource AppElementBorder}" Foreground="{DynamicResource AppText}"/>
+                    <Button Grid.Column="2" x:Name="btnPreviewPlayPause" Height="24" Margin="4,0,4,0" ToolTip="Play / Pause 5-second animated preview"
+                            Click="BtnPreviewPlayPause_Click"
+                            Background="{DynamicResource ActionButtonBackground}" BorderBrush="{DynamicResource ActionButtonBorder}" Foreground="{DynamicResource ActionButtonText}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <fa:SvgAwesome x:Name="iconPreviewPlayPause" Icon="Solid_Play" Width="10" Height="10" Margin="0,0,4,0" Foreground="{DynamicResource ActionButtonText}"/>
+                            <TextBlock x:Name="txtPreviewPlayPause" Text="Play" FontSize="11" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="3" x:Name="btnSavePreviewImage" Width="28" Height="24" Margin="0,0,3,0" ToolTip="Save static preview image (PNG/WebP/JPG)..."
+                            Click="BtnSavePreviewImage_Click"
+                            Background="{DynamicResource ActionButtonBackground}" BorderBrush="{DynamicResource ActionButtonBorder}" Foreground="{DynamicResource ActionButtonText}">
+                        <fa:SvgAwesome Icon="Solid_Camera" Width="12" Height="12" Foreground="{DynamicResource ActionButtonText}"/>
+                    </Button>
+                    <Button Grid.Column="4" x:Name="btnSavePreviewVideo" Width="28" Height="24" ToolTip="Save 5-second preview video..."
+                            Click="BtnSavePreviewVideo_Click"
+                            Background="{DynamicResource ActionButtonBackground}" BorderBrush="{DynamicResource ActionButtonBorder}" Foreground="{DynamicResource ActionButtonText}">
+                        <fa:SvgAwesome Icon="Solid_Film" Width="12" Height="12" Foreground="{DynamicResource ActionButtonText}"/>
+                    </Button>
+                </Grid>
+                <ProgressBar x:Name="progressPreviewClip" Height="3" Margin="0,3,0,0" Minimum="0" Maximum="100" Value="0" Visibility="Collapsed"
+                             Background="{DynamicResource StatusBarElement}" Foreground="{DynamicResource ProgressBarForeground}"/>
+            </StackPanel>
+
+            <!-- Log Header -->
+            <DockPanel Grid.Row="4" Margin="0,0,0,3">
+                <Button x:Name="BtnClearLog" DockPanel.Dock="Right" MinWidth="46" Height="20" FontSize="11" Padding="6,0" IsEnabled="False" Content="Clear" Click="BtnClearLog_Click"
+                        Background="{DynamicResource ActionButtonBackground}" Foreground="{DynamicResource ActionButtonText}" BorderBrush="{DynamicResource ActionButtonBorder}"/>
+                <TextBlock Text="Log:" VerticalAlignment="Center" Foreground="{DynamicResource AppText}"/>
+            </DockPanel>
+
+            <!-- Log Output -->
+            <RichTextBox Grid.Row="5" IsReadOnly="True" Name="textLog" VerticalScrollBarVisibility="Auto" Background="{DynamicResource AppElementBackground}" BorderBrush="{DynamicResource AppElementBorder}" Foreground="{DynamicResource AppText}">
                 <RichTextBox.Resources>
                     <Style TargetType="{x:Type Paragraph}">
                         <Setter Property="Margin" Value="0" />
                     </Style>
                 </RichTextBox.Resources>
             </RichTextBox>
-            <Button x:Name="BtnClearLog" MinWidth="50" IsEnabled="False" Content="Clear" Click="BtnClearLog_Click" Background="{DynamicResource ActionButtonBackground}" Foreground="{DynamicResource ActionButtonText}" BorderBrush="{DynamicResource ActionButtonBorder}"/>
-        </StackPanel>
+        </Grid>
 
         <!--STATUS BAR-->
         <StatusBar Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="6" Background="{DynamicResource StatusBarBackground}" BorderBrush="{DynamicResource StatusBarBorder}">

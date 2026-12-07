@@ -22,7 +22,7 @@ namespace TwitchDownloaderCLI
                 config.HelpWriter = null; // Use null instead of TextWriter.Null due to how CommandLine works internally
             });
 
-            var parserResult = parser.ParseArguments<ChatRenderArgs, FfmpegArgs, CacheArgs>(preParsedArgs);
+            var parserResult = parser.ParseArguments<ChatRenderArgs, ChatPreviewArgs, FfmpegArgs, CacheArgs>(preParsedArgs);
             parserResult.WithNotParsed(errors => WriteHelpText(errors, parserResult, parser.Settings));
 
             CoreLicensor.EnsureFilesExist(null);
@@ -30,6 +30,7 @@ namespace TwitchDownloaderCLI
 
             parserResult
                 .WithParsed<ChatRenderArgs>(RenderChat.Render)
+                .WithParsed<ChatPreviewArgs>(PreviewChat.Preview)
                 .WithParsed<FfmpegArgs>(FfmpegHandler.ParseArgs)
                 .WithParsed<CacheArgs>(CacheHandler.ParseArgs);
         }

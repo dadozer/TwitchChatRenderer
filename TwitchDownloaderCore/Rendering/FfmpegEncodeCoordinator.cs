@@ -2,6 +2,7 @@
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Channels;
@@ -53,7 +54,7 @@ namespace TwitchDownloaderCore.Rendering
             }
         }
 
-        private static void KillAllActiveProcesses()
+        internal static void KillAllActiveProcesses()
         {
             foreach (var kvp in ActiveProcesses)
             {
@@ -75,7 +76,8 @@ namespace TwitchDownloaderCore.Rendering
             bool isMask,
             int parallelJobs,
             ITaskProgress progress,
-            out EncodingPlan plan)
+            out EncodingPlan plan,
+            Action<string>? onStderrLine = null)
         {
             string savePath = targetFile.FullName;
             plan = FfmpegPipelineBuilder.BuildEncodingPlan(options, savePath, isMask, parallelJobs);
@@ -99,6 +101,8 @@ namespace TwitchDownloaderCore.Rendering
             {
                 if (e.Data is not null)
                 {
+                    process.AppendStderrLine(e.Data);
+                    onStderrLine?.Invoke(e.Data);
                     progress.LogFfmpeg(e.Data);
                 }
             };
@@ -122,110 +126,264 @@ namespace TwitchDownloaderCore.Rendering
             int segmentTickCount,
             DriveInfo? outputDrive,
             ITaskProgress progress,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Action<Exception>? onPipeFailure = null,
+            Action<long>? onPipeWrittenTicks = null)
         {
             bool hasMask = maskStream is not null;
             bool useNutPipe = mainPlan.UseNutPipe;
             string mainPixFmt = mainPlan.PipePixFmt;
 
-            return Task.Run(async () =>
+            return Task.Factory.StartNew(() =>
             {
-                long lastDriveCheckMs = 0;
-                NutPipeMuxer? mainNutMuxer = null;
-                NutPipeMuxer? maskNutMuxer = null;
-
-                if (useNutPipe)
+                try
                 {
-                    if (!options.SkipDriveWaiting)
-                    {
-                        DriveHelper.WaitForDriveThrottled(outputDrive, progress, ref lastDriveCheckMs);
-                    }
+                    cancellationToken.ThrowIfCancellationRequested();
 
-                    mainNutMuxer = new NutPipeMuxer();
-                    mainNutMuxer.WriteHeader(
-                        ffmpegStream,
-                        options.ChatWidth,
-                        options.ChatHeight,
-                        options.Framerate,
-                        NutPipeMuxer.GetFourCc(mainPixFmt));
+                    long lastDriveCheckMs = 0;
+                    long framesWritten = 0;
+                    NutPipeMuxer? mainNutMuxer = null;
+                    NutPipeMuxer? maskNutMuxer = null;
 
-                    if (hasMask && maskStream is not null)
+                    if (useNutPipe)
                     {
-                        maskNutMuxer = new NutPipeMuxer();
-                        maskNutMuxer.WriteHeader(
-                            maskStream,
+                        if (!options.SkipDriveWaiting)
+                        {
+                            DriveHelper.WaitForDriveThrottled(outputDrive, progress, ref lastDriveCheckMs);
+                        }
+
+                        mainNutMuxer = new NutPipeMuxer();
+                        mainNutMuxer.WriteHeader(
+                            ffmpegStream,
                             options.ChatWidth,
                             options.ChatHeight,
                             options.Framerate,
-                            NutPipeMuxer.GetFourCc("gray"));
-                    }
-                }
+                            NutPipeMuxer.GetFourCc(mainPixFmt));
 
-                await foreach (var item in reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
-                {
-                    try
-                    {
-                        if (useNutPipe && mainNutMuxer is not null)
+                        if (hasMask && maskStream is not null)
                         {
-                            cancellationToken.ThrowIfCancellationRequested();
-
-                            if (!options.SkipDriveWaiting)
-                            {
-                                DriveHelper.WaitForDriveThrottled(outputDrive, progress, ref lastDriveCheckMs);
-                            }
-
-                            mainNutMuxer.WriteFrame(ffmpegStream, item.Pts, item.FrameBuffer.AsSpan(0, item.FrameLength));
-
-                            if (hasMask && maskNutMuxer is not null && maskStream is not null && item.MaskBuffer is not null)
-                            {
-                                maskNutMuxer.WriteFrame(maskStream, item.Pts, item.MaskBuffer.AsSpan(0, item.MaskLength));
-                            }
-
-                            if (item.RepeatCount > 1 && item.Pts + item.RepeatCount >= segmentTickCount)
-                            {
-                                long finalPts = item.Pts + item.RepeatCount - 1;
-                                mainNutMuxer.WriteFrame(ffmpegStream, finalPts, item.FrameBuffer.AsSpan(0, item.FrameLength));
-                                if (hasMask && maskNutMuxer is not null && maskStream is not null && item.MaskBuffer is not null)
-                                {
-                                    maskNutMuxer.WriteFrame(maskStream, finalPts, item.MaskBuffer.AsSpan(0, item.MaskLength));
-                                }
-                            }
+                            maskNutMuxer = new NutPipeMuxer();
+                            maskNutMuxer.WriteHeader(
+                                maskStream,
+                                options.ChatWidth,
+                                options.ChatHeight,
+                                options.Framerate,
+                                NutPipeMuxer.GetFourCc("gray"));
                         }
-                        else
+                    }
+
+                    Span<long> tailAnchorPts = stackalloc long[2];
+                    var executionController = options.ExecutionController;
+
+                    while (true)
+                    {
+                        while (reader.TryRead(out var item))
                         {
-                            for (int r = 0; r < item.RepeatCount; r++)
+                            try
                             {
-                                cancellationToken.ThrowIfCancellationRequested();
-
-                                if (!options.SkipDriveWaiting)
+                                if (useNutPipe && mainNutMuxer is not null)
                                 {
-                                    DriveHelper.WaitForDriveThrottled(outputDrive, progress, ref lastDriveCheckMs);
-                                }
+                                    executionController?.WaitIfPaused(cancellationToken);
+                                    cancellationToken.ThrowIfCancellationRequested();
 
-                                ffmpegStream.Write(item.FrameBuffer, 0, item.FrameLength);
-
-                                if (hasMask && maskStream is not null && item.MaskBuffer is not null)
-                                {
                                     if (!options.SkipDriveWaiting)
                                     {
                                         DriveHelper.WaitForDriveThrottled(outputDrive, progress, ref lastDriveCheckMs);
                                     }
 
-                                    maskStream.Write(item.MaskBuffer, 0, item.MaskLength);
+                                    executionController?.BeginPipeWrite();
+                                    try
+                                    {
+                                        WriteNutFrameToStreams(item.Pts, item, mainNutMuxer, ffmpegStream, hasMask, maskNutMuxer, maskStream);
+
+                                        int tailAnchorCount = GetNutTailAnchorPts(item.Pts, item.RepeatCount, segmentTickCount, tailAnchorPts);
+                                        for (int i = 0; i < tailAnchorCount; i++)
+                                        {
+                                            WriteNutFrameToStreams(tailAnchorPts[i], item, mainNutMuxer, ffmpegStream, hasMask, maskNutMuxer, maskStream);
+                                        }
+                                    }
+                                    finally
+                                    {
+                                        executionController?.EndPipeWrite();
+                                    }
                                 }
+                                else
+                                {
+                                    for (int r = 0; r < item.RepeatCount; r++)
+                                    {
+                                        executionController?.WaitIfPaused(cancellationToken);
+                                        cancellationToken.ThrowIfCancellationRequested();
+
+                                        if (!options.SkipDriveWaiting)
+                                        {
+                                            DriveHelper.WaitForDriveThrottled(outputDrive, progress, ref lastDriveCheckMs);
+                                        }
+
+                                        executionController?.BeginPipeWrite();
+                                        try
+                                        {
+                                            ffmpegStream.Write(item.FrameBuffer, 0, item.FrameLength);
+
+                                            if (hasMask && maskStream is not null && item.MaskBuffer is not null)
+                                            {
+                                                if (!options.SkipDriveWaiting)
+                                                {
+                                                    DriveHelper.WaitForDriveThrottled(outputDrive, progress, ref lastDriveCheckMs);
+                                                }
+
+                                                maskStream.Write(item.MaskBuffer, 0, item.MaskLength);
+                                            }
+                                        }
+                                        finally
+                                        {
+                                            executionController?.EndPipeWrite();
+                                        }
+                                    }
+                                }
+
+                                if (framesWritten < 2)
+                                {
+                                    ffmpegStream.Flush();
+                                    maskStream?.Flush();
+                                    framesWritten++;
+                                }
+
+                                onPipeWrittenTicks?.Invoke(item.Pts + item.RepeatCount);
+                            }
+                            finally
+                            {
+                                ReturnFrameBuffers(item);
                             }
                         }
-                    }
-                    finally
-                    {
-                        ArrayPool<byte>.Shared.Return(item.FrameBuffer);
-                        if (item.MaskBuffer is not null)
+
+                        var waitTask = reader.WaitToReadAsync(cancellationToken);
+                        bool hasMore = waitTask.IsCompletedSuccessfully
+                            ? waitTask.Result
+                            : waitTask.AsTask().GetAwaiter().GetResult();
+                        if (!hasMore)
                         {
-                            ArrayPool<byte>.Shared.Return(item.MaskBuffer);
+                            break;
                         }
                     }
                 }
-            }, cancellationToken);
+                catch (Exception ex)
+                {
+                    onPipeFailure?.Invoke(ex);
+                    throw;
+                }
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        }
+
+        /// <summary>
+        /// Computes extra NUT tail-anchor PTS values (up to 2) needed so that any segment with
+        /// <paramref name="segmentTickCount"/> &gt;= 2 always ends with two consecutive frames at
+        /// <c>segmentTickCount - 2</c> and <c>segmentTickCount - 1</c> (a 1-tick final PTS delta).
+        /// FFmpeg 7/8's rawvideo NUT demuxer leaves packet durations unset and estimates the final
+        /// frame's EOF duration from the PTS delta between the last two frames; without a 1-tick
+        /// tail pair, a static segment tail causes <c>-vf fps</c> (and VFR muxers) to pad the
+        /// entire trailing static span a second time at EOF.
+        /// </summary>
+        internal static int GetNutTailAnchorPts(long itemPts, int repeatCount, int segmentTickCount, Span<long> extraPts)
+        {
+            if (extraPts.Length < 2)
+            {
+                throw new ArgumentException("Anchor buffer must have room for at least 2 PTS entries.", nameof(extraPts));
+            }
+
+            if (repeatCount <= 1 || segmentTickCount <= 1)
+            {
+                return 0;
+            }
+
+            long lastSegmentPts = segmentTickCount - 1L;
+            long lastCoveredPts = Math.Min(itemPts + repeatCount - 1L, lastSegmentPts);
+            long penultimatePts = lastSegmentPts - 1L;
+
+            int count = 0;
+            if (penultimatePts > itemPts && penultimatePts <= lastCoveredPts)
+            {
+                extraPts[count++] = penultimatePts;
+            }
+
+            if (lastSegmentPts > itemPts && lastSegmentPts <= lastCoveredPts)
+            {
+                extraPts[count++] = lastSegmentPts;
+            }
+
+            return count;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void WriteNutFrameToStreams(
+            long pts,
+            QueuedFrame item,
+            NutPipeMuxer mainNutMuxer,
+            Stream ffmpegStream,
+            bool hasMask,
+            NutPipeMuxer? maskNutMuxer,
+            Stream? maskStream)
+        {
+            mainNutMuxer.WriteFrame(ffmpegStream, pts, item.FrameBuffer.AsSpan(0, item.FrameLength));
+            if (hasMask && maskNutMuxer is not null && maskStream is not null && item.MaskBuffer is not null)
+            {
+                maskNutMuxer.WriteFrame(maskStream, pts, item.MaskBuffer.AsSpan(0, item.MaskLength));
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void ReturnFrameBuffers(QueuedFrame frame)
+        {
+            ArrayPool<byte>.Shared.Return(frame.FrameBuffer);
+            if (frame.MaskBuffer is not null)
+            {
+                ArrayPool<byte>.Shared.Return(frame.MaskBuffer);
+            }
+        }
+
+        public static void TryFlushStderrAfterFailure(FfmpegProcess? process, int timeoutMs = 2000)
+        {
+            if (process is null)
+            {
+                return;
+            }
+
+            try
+            {
+                try { process.StandardInput?.BaseStream?.Close(); } catch { /* ignore */ }
+                if (process.WaitForExit(timeoutMs))
+                {
+                    // Parameterless WaitForExit guarantees async ErrorDataReceived callbacks have flushed.
+                    process.WaitForExit();
+                }
+            }
+            catch { /* ignore */ }
+        }
+
+        public static string FormatProcessFailureMessage(string roleDescription, FfmpegProcess process, Exception? innerException = null)
+        {
+            int? exitCode = null;
+            try
+            {
+                if (process.HasExited)
+                {
+                    exitCode = process.ExitCode;
+                }
+            }
+            catch { /* ignore */ }
+
+            string summary = exitCode.HasValue
+                ? $"{roleDescription} exited unexpectedly with code {exitCode.Value}."
+                : innerException is not null
+                    ? $"{roleDescription} failed: {innerException.Message}"
+                    : $"{roleDescription} failed unexpectedly.";
+
+            string stderr = process.GetStderrSummary();
+            if (!string.IsNullOrWhiteSpace(stderr))
+            {
+                return $"{summary}{Environment.NewLine}FFmpeg output:{Environment.NewLine}{stderr}";
+            }
+
+            return summary;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -237,7 +395,7 @@ namespace TwitchDownloaderCore.Rendering
             }
         }
 
-        public static void WaitForExit(FfmpegProcess? process, CancellationToken cancellationToken)
+        public static void WaitForExit(FfmpegProcess? process, CancellationToken cancellationToken, RenderExecutionController? executionController = null)
         {
             if (process is null)
             {
@@ -254,6 +412,12 @@ namespace TwitchDownloaderCore.Rendering
                 {
                     try { process.Kill(entireProcessTree: true); } catch { /* ignore */ }
                     cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                if (executionController is { IsPauseGateClosed: true })
+                {
+                    executionController.WaitIfPaused(cancellationToken);
+                    continue;
                 }
 
                 waitedMs += pollMs;
@@ -314,6 +478,20 @@ namespace TwitchDownloaderCore.Rendering
             }
         }
 
+        internal static ProcessStartInfo BuildConcatStartInfo(string ffmpegPath, string listFilePath, string finalOutputPath)
+        {
+            return new ProcessStartInfo
+            {
+                FileName = ffmpegPath,
+                Arguments = $"-nostdin -y -hide_banner -loglevel warning -f concat -safe 0 -i \"{listFilePath}\" -c copy \"{finalOutputPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+        }
+
         public static void ConcatSegments(
             ChatRenderOptions options,
             IReadOnlyList<FileInfo> segmentFiles,
@@ -321,7 +499,8 @@ namespace TwitchDownloaderCore.Rendering
             string runId,
             bool isMask,
             ITaskProgress progress,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            IReadOnlyList<int>? segmentTickCounts = null)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -330,9 +509,15 @@ namespace TwitchDownloaderCore.Rendering
 
             try
             {
+                bool writeExplicitDuration = options.VariableFramerate
+                    && segmentTickCounts is not null
+                    && segmentTickCounts.Count == segmentFiles.Count
+                    && options.Framerate > 0;
+
                 var sb = new StringBuilder();
-                foreach (var seg in segmentFiles)
+                for (int i = 0; i < segmentFiles.Count; i++)
                 {
+                    var seg = segmentFiles[i];
                     seg.Refresh();
                     if (!seg.Exists || seg.Length == 0)
                     {
@@ -341,27 +526,40 @@ namespace TwitchDownloaderCore.Rendering
 
                     string escapedName = seg.Name.Replace("'", "'\\''");
                     sb.Append("file '").Append(escapedName).Append("'\n");
+
+                    if (writeExplicitDuration && segmentTickCounts![i] > 0)
+                    {
+                        double durationSeconds = segmentTickCounts[i] / (double)options.Framerate;
+                        sb.Append("duration ").Append(durationSeconds.ToString("0.######", CultureInfo.InvariantCulture)).Append('\n');
+                    }
                 }
 
                 File.WriteAllText(listFilePath, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
                 using var concatProcess = new Process
                 {
-                    StartInfo =
-                    {
-                        FileName = options.FfmpegPath,
-                        Arguments = $"-y -hide_banner -loglevel warning -f concat -safe 0 -i \"{listFilePath}\" -c copy \"{finalOutputFile.FullName}\"",
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                    }
+                    StartInfo = BuildConcatStartInfo(options.FfmpegPath, listFilePath, finalOutputFile.FullName)
                 };
+
+                const int maxConcatStderrLines = 40;
+                var concatStderrLock = new object();
+                var concatStderrTail = new Queue<string>(maxConcatStderrLines);
 
                 concatProcess.ErrorDataReceived += (_, e) =>
                 {
                     if (e.Data is not null)
                     {
+                        if (!string.IsNullOrWhiteSpace(e.Data))
+                        {
+                            lock (concatStderrLock)
+                            {
+                                if (concatStderrTail.Count >= maxConcatStderrLines)
+                                {
+                                    concatStderrTail.Dequeue();
+                                }
+                                concatStderrTail.Enqueue(e.Data);
+                            }
+                        }
                         progress.LogFfmpeg(e.Data);
                     }
                 };
@@ -369,6 +567,7 @@ namespace TwitchDownloaderCore.Rendering
                 progress.LogVerbose($"Running FFmpeg segment concat with args: {concatProcess.StartInfo.Arguments}");
                 concatProcess.Start();
                 RegisterActiveProcess(concatProcess);
+                try { concatProcess.StandardInput.Close(); } catch { /* ignore */ }
 
                 try
                 {
@@ -399,7 +598,20 @@ namespace TwitchDownloaderCore.Rendering
                     concatProcess.WaitForExit();
                     if (concatProcess.ExitCode != 0)
                     {
-                        throw new InvalidOperationException($"FFmpeg segment concatenation failed with exit code {concatProcess.ExitCode}.");
+                        string concatStderr;
+                        lock (concatStderrLock)
+                        {
+                            concatStderr = concatStderrTail.Count == 0
+                                ? string.Empty
+                                : string.Join(Environment.NewLine, concatStderrTail);
+                        }
+
+                        string errorMessage = string.IsNullOrWhiteSpace(concatStderr)
+                            ? $"FFmpeg segment concatenation failed with exit code {concatProcess.ExitCode}."
+                            : $"FFmpeg segment concatenation failed with exit code {concatProcess.ExitCode}.{Environment.NewLine}FFmpeg output:{Environment.NewLine}{concatStderr}";
+
+                        progress.LogError(errorMessage);
+                        throw new InvalidOperationException(errorMessage);
                     }
                 }
                 finally

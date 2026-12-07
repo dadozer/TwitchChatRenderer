@@ -1,0 +1,332 @@
+[2026-11-30 12:14:31 PM] [Manual Render] Initiating manual render for E:\VODs\Broadcasts\the_happy_hob_2026-11-29_316280663890\5_i_m_only_sleeping_2026-11-29.json (640x1008)...
+[2026-11-30 12:14:31 PM] [FFmpeg Cmd] E:\VODs\TwitchChatRenderer\dist\win-x64\ffprobe.exe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 E:\VODs\Broadcasts\the_happy_hob_2026-11-29_316280663890\5_i_m_only_sleeping_2026-11-29.mp4
+[2026-11-30 12:14:31 PM] [Render] Detected stream format for 5_i_m_only_sleeping_2026-11-29.json: HEVC / 1440p (Enhanced) [manifest]. Using sync offset: -7s.
+[2026-11-30 12:14:31 PM] [Render] Applied HEVC (-7.5s default) syncOffset of -7s to chat data (720 comments, 24 broadcast events).
+[2026-11-30 12:14:31 PM] [Render Drift] Slice already clock-drift compensated at compile time (pdt_piecewise, 102.3 PPM, 1s) — skipping render-time rescale.
+[2026-11-30 12:14:31 PM] [Render] Bound chat render ending to 9779s (probed VOD: 9777.03s, padded for CLI/WebM rounding parity).
+[2026-11-30 12:14:31 PM] [Render] Starting ChatRenderCLI.exe for 5_i_m_only_sleeping_2026-11-29.json (Attempt 1/3)...
+[2026-11-30 12:14:31 PM] [Render] Smart Dispersion: ENABLED (detected VOD chat messages) for 5_i_m_only_sleeping_2026-11-29.json.
+[2026-11-30 12:14:31 PM] [Render CLI Command] E:\VODs\TwitchChatRenderer\dist\win-x64\ChatRenderCLI.exe chatrender -i E:\VODs\Broadcasts\the_happy_hob_2026-11-29_316280663890\temp_render_1796058871481_840u4h.json -o E:\VODs\Broadcasts\the_happy_hob_2026-11-29_316280663890\rendered_5_i_m_only_sleeping_2026-11-29.webm --chat-width 640 --chat-height 1008 --background-color #33000000 --message-color #ffffff --font Inter --font-size 24 --framerate 60 --collision Overwrite -e 9779s --highlight-users the_happy_hob --highlight-user-color #C8FF0059 --outline --outline-size 4 --dispersion --scale-vertical 0.4 --badge-filter 192 --output-args=-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p "{save_path}" --skip-drive-waiting --ffmpeg-path E:\VODs\TwitchChatRenderer\dist\win-x64\ffmpeg.exe -j 3 --giphy=true --gif-max-height-percent 25 --prediction-mode StickyTop --poll-mode StickyTop --pinned-chat-mode StickyTop --hype-train-mode ChatScroll --moderation-mode Strikethrough
+[2026-11-30 12:14:39 PM] [Render] [ERROR] - FFmpeg process for segment 0 exited unexpectedly with code -22.
+[2026-11-30 12:14:39 PM] [Render] Error opening input files: Invalid argument
+[2026-11-30 12:14:39 PM] [Render] Error parsing options for input file -.
+[2026-11-30 12:14:40 PM] [Render Stderr] ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+[2026-11-30 12:14:40 PM] [Render Stderr] Unhandled exception. System.InvalidOperationException: FFmpeg process for segment 0 exited unexpectedly with code -22.
+[2026-11-30 12:14:40 PM] [Render Stderr] configuration: --enable-gpl --enable-version3 --enable-static --disable-w32threads --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma --enable-zlib --enable-libcurl --enable-libsrt --enable-libssh --enable-libzmq --enable-avisynth --enable-sdl2 --enable-vapoursynth --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg --enable-libvpx --enable-mediafoundation --enable-libass --enable-libfreetype --enable-libfribidi --enable-libharfbuzz --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc --enable-vaapi --enable-openal --enable-libgme --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm --enable-libopencore-amrnb --enable-libopus --enable-libspeex --enable-libvorbis --enable-librubberband
+[2026-11-30 12:14:40 PM] [Render Stderr] libavutil      61. 19.100 / 61. 19.100
+[2026-11-30 12:14:40 PM] [Render Stderr] FFmpeg output:
+[2026-11-30 12:14:40 PM] [Render Stderr] libavcodec     63. 24.100 / 63. 24.100
+[2026-11-30 12:14:40 PM] [Render Stderr] built with gcc 16.2.0 (Rev6, Built by MSYS2 project)
+[2026-11-30 12:14:40 PM] [Render Stderr] libavdevice    63.  5.100 / 63.  5.100
+[2026-11-30 12:14:40 PM] [Render Stderr] libavformat    63. 16.100 / 63. 16.100
+[2026-11-30 12:14:40 PM] [Render Stderr] libavfilter    12.  8.100 / 12.  8.100
+[2026-11-30 12:14:40 PM] [Render Stderr] libswscale     10.  5.100 / 10.  5.100
+[2026-11-30 12:14:40 PM] [Render Stderr] Option thread_queue_size (set the maximum number of queued packets per stream on the muxer) cannot be applied to input url - -- you are trying to apply an input option to an output file or vice versa. Move this option before the file it belongs to.
+[2026-11-30 12:14:40 PM] [Render Stderr] libswresample   7.  6.100 /  7.  6.100
+[2026-11-30 12:14:40 PM] [Render Stderr] Error opening input files: Invalid argument
+[2026-11-30 12:14:40 PM] [Render Stderr] Error parsing options for input file -.
+[2026-11-30 12:14:40 PM] [Render Stderr] ---> System.OperationCanceledException: The operation was canceled.
+[2026-11-30 12:14:40 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.SegmentCompositor.RenderSegment(Int32 workerId, Int32 totalWorkers, Int32 startTick, Int32 endTick, Int32 totalRenderTicks, Int64& completedTicks, Stopwatch stopwatch, FfmpegProcess ffmpegProcess, EncodingPlan mainPlan, FfmpegProcess maskProcess, CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM] [Render Stderr] --- End of inner exception stack trace ---
+[2026-11-30 12:14:40 PM] [Render Stderr] at System.Threading.CancellationToken.ThrowOperationCanceledException()
+[2026-11-30 12:14:40 PM] [Render Stderr] at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+[2026-11-30 12:14:40 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.SegmentCompositor.RenderSegment(Int32 workerId, Int32 totalWorkers, Int32 startTick, Int32 endTick, Int32 totalRenderTicks, Int64& completedTicks, Stopwatch stopwatch, FfmpegProcess ffmpegProcess, EncodingPlan mainPlan, FfmpegProcess maskProcess, CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM] [Render Stderr] at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+[2026-11-30 12:14:40 PM] [Render Stderr] at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+[2026-11-30 12:14:40 PM] [Render Stderr] --- End of stack trace from previous location ---
+[2026-11-30 12:14:40 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.<>c__DisplayClass18_1.<ExecuteUnifiedSegmentsAsync>b__2()
+[2026-11-30 12:14:40 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM] [Render Stderr] --- End of stack trace from previous location ---
+[2026-11-30 12:14:40 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM] [Render Stderr] at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-11-30 12:14:40 PM] [Render Stderr] at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-11-30 12:14:40 PM] [Render Stderr] at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-11-30 12:14:40 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM] [Render] Chat rendering command failed with exit code 3762504530 for 5_i_m_only_sleeping_2026-11-29.json.
+[2026-11-30 12:14:40 PM] [Render Complete Output]
+[2026-11-30 12:14:40 PM] [INFO] - Loaded 22 BetterTTV emotes from cache/download - 20 cached, 2 newly downloaded.
+[2026-11-30 12:14:40 PM] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-11-30 12:14:40 PM] [INFO] - Loaded 104 7TV emotes from cache/download - 98 cached, 6 newly downloaded.
+[2026-11-30 12:14:40 PM] [INFO] - Loaded 1 of 1 chat GIFs from cache/download - 0 embedded, 0 cached, 1 newly downloaded, 0 unresolved.
+[2026-11-30 12:14:40 PM] [STATUS] - Fetching Images [1/2]
+[2026-11-30 12:14:40 PM] [INFO] - Loaded 8 FFZ emotes from cache/download - 8 cached, 0 newly downloaded.
+[2026-11-30 12:14:40 PM] [ERROR] - FFmpeg process for segment 0 exited unexpectedly with code -22.
+[2026-11-30 12:14:40 PM]   built with gcc 16.2.0 (Rev6, Built by MSYS2 project)
+[2026-11-30 12:14:40 PM]   configuration: --enable-gpl --enable-version3 --enable-static --disable-w32threads --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma --enable-zlib --enable-libcurl --enable-libsrt --enable-libssh --enable-libzmq --enable-avisynth --enable-sdl2 --enable-vapoursynth --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg --enable-libvpx --enable-mediafoundation --enable-libass --enable-libfreetype --enable-libfribidi --enable-libharfbuzz --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc --enable-vaapi --enable-openal --enable-libgme --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm --enable-libopencore-amrnb --enable-libopus --enable-libspeex --enable-libvorbis --enable-librubberband
+[2026-11-30 12:14:40 PM]   libavformat    63. 16.100 / 63. 16.100
+[2026-11-30 12:14:40 PM]   libavcodec     63. 24.100 / 63. 24.100
+[2026-11-30 12:14:40 PM] ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+[2026-11-30 12:14:40 PM] [STATUS] - Rendering Video 0% (0h0m0s Elapsed | 0h0m0s Remaining)
+[2026-11-30 12:14:40 PM] FFmpeg output:
+[2026-11-30 12:14:40 PM]   libavutil      61. 19.100 / 61. 19.100
+[2026-11-30 12:14:40 PM]   libswscale     10.  5.100 / 10.  5.100
+[2026-11-30 12:14:40 PM]   libavdevice    63.  5.100 / 63.  5.100
+[2026-11-30 12:14:40 PM]   libswresample   7.  6.100 /  7.  6.100
+[2026-11-30 12:14:40 PM] Option thread_queue_size (set the maximum number of queued packets per stream on the muxer) cannot be applied to input url - -- you are trying to apply an input option to an output file or vice versa. Move this option before the file it belongs to.
+[2026-11-30 12:14:40 PM]   libavfilter    12.  8.100 / 12.  8.100
+[2026-11-30 12:14:40 PM] ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+[2026-11-30 12:14:40 PM] Error opening input files: Invalid argument
+[2026-11-30 12:14:40 PM]   built with gcc 16.2.0 (Rev6, Built by MSYS2 project)
+[2026-11-30 12:14:40 PM] Unhandled exception. System.InvalidOperationException: FFmpeg process for segment 0 exited unexpectedly with code -22.
+[2026-11-30 12:14:40 PM] FFmpeg output:
+[2026-11-30 12:14:40 PM]   configuration: --enable-gpl --enable-version3 --enable-static --disable-w32threads --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma --enable-zlib --enable-libcurl --enable-libsrt --enable-libssh --enable-libzmq --enable-avisynth --enable-sdl2 --enable-vapoursynth --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg --enable-libvpx --enable-mediafoundation --enable-libass --enable-libfreetype --enable-libfribidi --enable-libharfbuzz --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc --enable-vaapi --enable-openal --enable-libgme --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm --enable-libopencore-amrnb --enable-libopus --enable-libspeex --enable-libvorbis --enable-librubberband
+[2026-11-30 12:14:40 PM]   libavcodec     63. 24.100 / 63. 24.100
+[2026-11-30 12:14:40 PM] Error parsing options for input file -.
+[2026-11-30 12:14:40 PM]   libavfilter    12.  8.100 / 12.  8.100
+[2026-11-30 12:14:40 PM]   libavdevice    63.  5.100 / 63.  5.100
+[2026-11-30 12:14:40 PM]   libavformat    63. 16.100 / 63. 16.100
+[2026-11-30 12:14:40 PM]   libswscale     10.  5.100 / 10.  5.100
+[2026-11-30 12:14:40 PM] Option thread_queue_size (set the maximum number of queued packets per stream on the muxer) cannot be applied to input url - -- you are trying to apply an input option to an output file or vice versa. Move this option before the file it belongs to.
+[2026-11-30 12:14:40 PM]   libavutil      61. 19.100 / 61. 19.100
+[2026-11-30 12:14:40 PM] Error parsing options for input file -.
+[2026-11-30 12:14:40 PM]  ---> System.OperationCanceledException: The operation was canceled.
+[2026-11-30 12:14:40 PM]    at System.Threading.CancellationToken.ThrowOperationCanceledException()
+[2026-11-30 12:14:40 PM]    at TwitchDownloaderCore.Rendering.SegmentCompositor.RenderSegment(Int32 workerId, Int32 totalWorkers, Int32 startTick, Int32 endTick, Int32 totalRenderTicks, Int64& completedTicks, Stopwatch stopwatch, FfmpegProcess ffmpegProcess, EncodingPlan mainPlan, FfmpegProcess maskProcess, CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM] Error opening input files: Invalid argument
+[2026-11-30 12:14:40 PM]    --- End of inner exception stack trace ---
+[2026-11-30 12:14:40 PM]    at TwitchDownloaderCore.Rendering.SegmentCompositor.RenderSegment(Int32 workerId, Int32 totalWorkers, Int32 startTick, Int32 endTick, Int32 totalRenderTicks, Int64& completedTicks, Stopwatch stopwatch, FfmpegProcess ffmpegProcess, EncodingPlan mainPlan, FfmpegProcess maskProcess, CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM]    at TwitchDownloaderCore.ChatRenderer.<>c__DisplayClass18_1.<ExecuteUnifiedSegmentsAsync>b__2()
+[2026-11-30 12:14:40 PM]    at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+[2026-11-30 12:14:40 PM]    at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+[2026-11-30 12:14:40 PM]    at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+[2026-11-30 12:14:40 PM] --- End of stack trace from previous location ---
+[2026-11-30 12:14:40 PM] --- End of stack trace from previous location ---
+[2026-11-30 12:14:40 PM]    at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM]    at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM]   libswresample   7.  6.100 /  7.  6.100
+[2026-11-30 12:14:40 PM]    at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM]    at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-11-30 12:14:40 PM]    at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-11-30 12:14:40 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:40 PM] [Render] Starting ChatRenderCLI.exe for 5_i_m_only_sleeping_2026-11-29.json (Attempt 2/3)...
+[2026-11-30 12:14:40 PM] [Render CLI Command] E:\VODs\TwitchChatRenderer\dist\win-x64\ChatRenderCLI.exe chatrender -i E:\VODs\Broadcasts\the_happy_hob_2026-11-29_316280663890\temp_render_1796058871481_840u4h.json -o E:\VODs\Broadcasts\the_happy_hob_2026-11-29_316280663890\rendered_5_i_m_only_sleeping_2026-11-29.webm --chat-width 640 --chat-height 1008 --background-color #33000000 --message-color #ffffff --font Inter --font-size 24 --framerate 60 --collision Overwrite -e 9779s --highlight-users the_happy_hob --highlight-user-color #C8FF0059 --outline --outline-size 4 --dispersion --scale-vertical 0.4 --badge-filter 192 --output-args=-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p "{save_path}" --skip-drive-waiting --ffmpeg-path E:\VODs\TwitchChatRenderer\dist\win-x64\ffmpeg.exe -j 3 --giphy=true --gif-max-height-percent 25 --prediction-mode StickyTop --poll-mode StickyTop --pinned-chat-mode StickyTop --hype-train-mode ChatScroll --moderation-mode Strikethrough
+[2026-11-30 12:14:40 PM]    at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-11-30 12:14:40 PM] [Render] Preparing for retry 2...
+[2026-11-30 12:14:45 PM] [Render] [ERROR] - FFmpeg process for segment 0 exited unexpectedly with code -22.
+[2026-11-30 12:14:45 PM] [Render] Error opening input files: Invalid argument
+[2026-11-30 12:14:45 PM] [Render] Error parsing options for input file -.
+[2026-11-30 12:14:46 PM] [Render Stderr] Unhandled exception. System.InvalidOperationException: FFmpeg process for segment 0 exited unexpectedly with code -22.
+[2026-11-30 12:14:46 PM] [Render Stderr] FFmpeg output:
+[2026-11-30 12:14:46 PM] [Render Stderr] built with gcc 16.2.0 (Rev6, Built by MSYS2 project)
+[2026-11-30 12:14:46 PM] [Render Stderr] configuration: --enable-gpl --enable-version3 --enable-static --disable-w32threads --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma --enable-zlib --enable-libcurl --enable-libsrt --enable-libssh --enable-libzmq --enable-avisynth --enable-sdl2 --enable-vapoursynth --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg --enable-libvpx --enable-mediafoundation --enable-libass --enable-libfreetype --enable-libfribidi --enable-libharfbuzz --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc --enable-vaapi --enable-openal --enable-libgme --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm --enable-libopencore-amrnb --enable-libopus --enable-libspeex --enable-libvorbis --enable-librubberband
+[2026-11-30 12:14:46 PM] [Render Stderr] libavcodec     63. 24.100 / 63. 24.100
+[2026-11-30 12:14:46 PM] [Render Stderr] ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+[2026-11-30 12:14:46 PM] [Render Stderr] libavformat    63. 16.100 / 63. 16.100
+[2026-11-30 12:14:46 PM] [Render Stderr] libavdevice    63.  5.100 / 63.  5.100
+[2026-11-30 12:14:46 PM] [Render Stderr] libswscale     10.  5.100 / 10.  5.100
+[2026-11-30 12:14:46 PM] [Render Stderr] libswresample   7.  6.100 /  7.  6.100
+[2026-11-30 12:14:46 PM] [Render Stderr] libavutil      61. 19.100 / 61. 19.100
+[2026-11-30 12:14:46 PM] [Render Stderr] Error parsing options for input file -.
+[2026-11-30 12:14:46 PM] [Render Stderr] ---> System.OperationCanceledException: The operation was canceled.
+[2026-11-30 12:14:46 PM] [Render Stderr] Option thread_queue_size (set the maximum number of queued packets per stream on the muxer) cannot be applied to input url - -- you are trying to apply an input option to an output file or vice versa. Move this option before the file it belongs to.
+[2026-11-30 12:14:46 PM] [Render Stderr] Error opening input files: Invalid argument
+[2026-11-30 12:14:46 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.SegmentCompositor.RenderSegment(Int32 workerId, Int32 totalWorkers, Int32 startTick, Int32 endTick, Int32 totalRenderTicks, Int64& completedTicks, Stopwatch stopwatch, FfmpegProcess ffmpegProcess, EncodingPlan mainPlan, FfmpegProcess maskProcess, CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.SegmentCompositor.RenderSegment(Int32 workerId, Int32 totalWorkers, Int32 startTick, Int32 endTick, Int32 totalRenderTicks, Int64& completedTicks, Stopwatch stopwatch, FfmpegProcess ffmpegProcess, EncodingPlan mainPlan, FfmpegProcess maskProcess, CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM] [Render Stderr] at System.Threading.CancellationToken.ThrowOperationCanceledException()
+[2026-11-30 12:14:46 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.<>c__DisplayClass18_1.<ExecuteUnifiedSegmentsAsync>b__2()
+[2026-11-30 12:14:46 PM] [Render Stderr] --- End of inner exception stack trace ---
+[2026-11-30 12:14:46 PM] [Render Stderr] libavfilter    12.  8.100 / 12.  8.100
+[2026-11-30 12:14:46 PM] [Render Stderr] --- End of stack trace from previous location ---
+[2026-11-30 12:14:46 PM] [Render Stderr] at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+[2026-11-30 12:14:46 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM] [Render Stderr] at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+[2026-11-30 12:14:46 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM] [Render Stderr] at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+[2026-11-30 12:14:46 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM] [Render Stderr] --- End of stack trace from previous location ---
+[2026-11-30 12:14:46 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM] [Render Stderr] at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-11-30 12:14:46 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM] [Render Stderr] at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-11-30 12:14:46 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM] [Render Stderr] at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-11-30 12:14:46 PM] [Render] Chat rendering command failed with exit code 3762504530 for 5_i_m_only_sleeping_2026-11-29.json.
+[2026-11-30 12:14:46 PM] [Render Complete Output]
+[2026-11-30 12:14:46 PM] [STATUS] - Fetching Images [1/2]
+[2026-11-30 12:14:46 PM] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-11-30 12:14:46 PM] [INFO] - Loaded 8 FFZ emotes from cache/download - 8 cached, 0 newly downloaded.
+[2026-11-30 12:14:46 PM] [INFO] - Loaded 1 of 1 chat GIFs from cache/download - 0 embedded, 1 cached, 0 newly downloaded, 0 unresolved.
+[2026-11-30 12:14:46 PM] [INFO] - Loaded 22 BetterTTV emotes from cache/download - 22 cached, 0 newly downloaded.
+[2026-11-30 12:14:46 PM] [STATUS] - Rendering Video 0% (0h0m0s Elapsed | 0h0m0s Remaining)
+[2026-11-30 12:14:46 PM] FFmpeg output:
+[2026-11-30 12:14:46 PM] [INFO] - Loaded 104 7TV emotes from cache/download - 104 cached, 0 newly downloaded.
+[2026-11-30 12:14:46 PM] ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+[2026-11-30 12:14:46 PM] [ERROR] - FFmpeg process for segment 0 exited unexpectedly with code -22.
+[2026-11-30 12:14:46 PM]   configuration: --enable-gpl --enable-version3 --enable-static --disable-w32threads --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma --enable-zlib --enable-libcurl --enable-libsrt --enable-libssh --enable-libzmq --enable-avisynth --enable-sdl2 --enable-vapoursynth --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg --enable-libvpx --enable-mediafoundation --enable-libass --enable-libfreetype --enable-libfribidi --enable-libharfbuzz --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc --enable-vaapi --enable-openal --enable-libgme --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm --enable-libopencore-amrnb --enable-libopus --enable-libspeex --enable-libvorbis --enable-librubberband
+[2026-11-30 12:14:46 PM]   built with gcc 16.2.0 (Rev6, Built by MSYS2 project)
+[2026-11-30 12:14:46 PM]   libavutil      61. 19.100 / 61. 19.100
+[2026-11-30 12:14:46 PM]   libavcodec     63. 24.100 / 63. 24.100
+[2026-11-30 12:14:46 PM]   libavdevice    63.  5.100 / 63.  5.100
+[2026-11-30 12:14:46 PM]   libswresample   7.  6.100 /  7.  6.100
+[2026-11-30 12:14:46 PM]   libavformat    63. 16.100 / 63. 16.100
+[2026-11-30 12:14:46 PM]   libswscale     10.  5.100 / 10.  5.100
+[2026-11-30 12:14:46 PM] Error opening input files: Invalid argument
+[2026-11-30 12:14:46 PM]   libavfilter    12.  8.100 / 12.  8.100
+[2026-11-30 12:14:46 PM] Option thread_queue_size (set the maximum number of queued packets per stream on the muxer) cannot be applied to input url - -- you are trying to apply an input option to an output file or vice versa. Move this option before the file it belongs to.
+[2026-11-30 12:14:46 PM] Unhandled exception. System.InvalidOperationException: FFmpeg process for segment 0 exited unexpectedly with code -22.
+[2026-11-30 12:14:46 PM]   built with gcc 16.2.0 (Rev6, Built by MSYS2 project)
+[2026-11-30 12:14:46 PM] Error parsing options for input file -.
+[2026-11-30 12:14:46 PM] FFmpeg output:
+[2026-11-30 12:14:46 PM] ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+[2026-11-30 12:14:46 PM]   configuration: --enable-gpl --enable-version3 --enable-static --disable-w32threads --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma --enable-zlib --enable-libcurl --enable-libsrt --enable-libssh --enable-libzmq --enable-avisynth --enable-sdl2 --enable-vapoursynth --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg --enable-libvpx --enable-mediafoundation --enable-libass --enable-libfreetype --enable-libfribidi --enable-libharfbuzz --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc --enable-vaapi --enable-openal --enable-libgme --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm --enable-libopencore-amrnb --enable-libopus --enable-libspeex --enable-libvorbis --enable-librubberband
+[2026-11-30 12:14:46 PM]   libavutil      61. 19.100 / 61. 19.100
+[2026-11-30 12:14:46 PM]   libavformat    63. 16.100 / 63. 16.100
+[2026-11-30 12:14:46 PM]   libavcodec     63. 24.100 / 63. 24.100
+[2026-11-30 12:14:46 PM]   libavdevice    63.  5.100 / 63.  5.100
+[2026-11-30 12:14:46 PM]   libavfilter    12.  8.100 / 12.  8.100
+[2026-11-30 12:14:46 PM]   libswscale     10.  5.100 / 10.  5.100
+[2026-11-30 12:14:46 PM] Option thread_queue_size (set the maximum number of queued packets per stream on the muxer) cannot be applied to input url - -- you are trying to apply an input option to an output file or vice versa. Move this option before the file it belongs to.
+[2026-11-30 12:14:46 PM]  ---> System.OperationCanceledException: The operation was canceled.
+[2026-11-30 12:14:46 PM]    at System.Threading.CancellationToken.ThrowOperationCanceledException()
+[2026-11-30 12:14:46 PM] Error parsing options for input file -.
+[2026-11-30 12:14:46 PM]   libswresample   7.  6.100 /  7.  6.100
+[2026-11-30 12:14:46 PM] Error opening input files: Invalid argument
+[2026-11-30 12:14:46 PM]    at TwitchDownloaderCore.Rendering.SegmentCompositor.RenderSegment(Int32 workerId, Int32 totalWorkers, Int32 startTick, Int32 endTick, Int32 totalRenderTicks, Int64& completedTicks, Stopwatch stopwatch, FfmpegProcess ffmpegProcess, EncodingPlan mainPlan, FfmpegProcess maskProcess, CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM]    at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+[2026-11-30 12:14:46 PM]    --- End of inner exception stack trace ---
+[2026-11-30 12:14:46 PM]    at TwitchDownloaderCore.Rendering.SegmentCompositor.RenderSegment(Int32 workerId, Int32 totalWorkers, Int32 startTick, Int32 endTick, Int32 totalRenderTicks, Int64& completedTicks, Stopwatch stopwatch, FfmpegProcess ffmpegProcess, EncodingPlan mainPlan, FfmpegProcess maskProcess, CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM]    at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM] --- End of stack trace from previous location ---
+[2026-11-30 12:14:46 PM]    at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+[2026-11-30 12:14:46 PM]    at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+[2026-11-30 12:14:46 PM] --- End of stack trace from previous location ---
+[2026-11-30 12:14:46 PM]    at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM]    at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM]    at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-11-30 12:14:46 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM]    at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-11-30 12:14:46 PM] [Render] Preparing for retry 3...
+[2026-11-30 12:14:46 PM] [Render] Starting ChatRenderCLI.exe for 5_i_m_only_sleeping_2026-11-29.json (Attempt 3/3)...
+[2026-11-30 12:14:46 PM]    at TwitchDownloaderCore.ChatRenderer.<>c__DisplayClass18_1.<ExecuteUnifiedSegmentsAsync>b__2()
+[2026-11-30 12:14:46 PM] [Render CLI Command] E:\VODs\TwitchChatRenderer\dist\win-x64\ChatRenderCLI.exe chatrender -i E:\VODs\Broadcasts\the_happy_hob_2026-11-29_316280663890\temp_render_1796058871481_840u4h.json -o E:\VODs\Broadcasts\the_happy_hob_2026-11-29_316280663890\rendered_5_i_m_only_sleeping_2026-11-29.webm --chat-width 640 --chat-height 1008 --background-color #33000000 --message-color #ffffff --font Inter --font-size 24 --framerate 60 --collision Overwrite -e 9779s --highlight-users the_happy_hob --highlight-user-color #C8FF0059 --outline --outline-size 4 --dispersion --scale-vertical 0.4 --badge-filter 192 --output-args=-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p "{save_path}" --skip-drive-waiting --ffmpeg-path E:\VODs\TwitchChatRenderer\dist\win-x64\ffmpeg.exe -j 3 --giphy=true --gif-max-height-percent 25 --prediction-mode StickyTop --poll-mode StickyTop --pinned-chat-mode StickyTop --hype-train-mode ChatScroll --moderation-mode Strikethrough
+[2026-11-30 12:14:46 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:46 PM]    at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-11-30 12:14:51 PM] [Render] [ERROR] - FFmpeg process for segment 1 exited unexpectedly with code -22.
+[2026-11-30 12:14:51 PM] [Render] Error opening input files: Invalid argument
+[2026-11-30 12:14:51 PM] [Render] [ERROR] - FFmpeg process for segment 0 exited unexpectedly with code -22.
+[2026-11-30 12:14:51 PM] [Render] Error parsing options for input file -.
+[2026-11-30 12:14:51 PM] [Render] Error parsing options for input file -.
+[2026-11-30 12:14:51 PM] [Render] Error opening input files: Invalid argument
+[2026-11-30 12:14:52 PM] [Render Stderr] Unhandled exception. System.InvalidOperationException: FFmpeg process for segment 1 exited unexpectedly with code -22.
+[2026-11-30 12:14:52 PM] [Render Stderr] ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+[2026-11-30 12:14:52 PM] [Render Stderr] configuration: --enable-gpl --enable-version3 --enable-static --disable-w32threads --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma --enable-zlib --enable-libcurl --enable-libsrt --enable-libssh --enable-libzmq --enable-avisynth --enable-sdl2 --enable-vapoursynth --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg --enable-libvpx --enable-mediafoundation --enable-libass --enable-libfreetype --enable-libfribidi --enable-libharfbuzz --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc --enable-vaapi --enable-openal --enable-libgme --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm --enable-libopencore-amrnb --enable-libopus --enable-libspeex --enable-libvorbis --enable-librubberband
+[2026-11-30 12:14:52 PM] [Render Stderr] built with gcc 16.2.0 (Rev6, Built by MSYS2 project)
+[2026-11-30 12:14:52 PM] [Render Stderr] libavutil      61. 19.100 / 61. 19.100
+[2026-11-30 12:14:52 PM] [Render Stderr] libavdevice    63.  5.100 / 63.  5.100
+[2026-11-30 12:14:52 PM] [Render Stderr] libavformat    63. 16.100 / 63. 16.100
+[2026-11-30 12:14:52 PM] [Render Stderr] libavcodec     63. 24.100 / 63. 24.100
+[2026-11-30 12:14:52 PM] [Render Stderr] libswresample   7.  6.100 /  7.  6.100
+[2026-11-30 12:14:52 PM] [Render Stderr] libswscale     10.  5.100 / 10.  5.100
+[2026-11-30 12:14:52 PM] [Render Stderr] Option thread_queue_size (set the maximum number of queued packets per stream on the muxer) cannot be applied to input url - -- you are trying to apply an input option to an output file or vice versa. Move this option before the file it belongs to.
+[2026-11-30 12:14:52 PM] [Render Stderr] libavfilter    12.  8.100 / 12.  8.100
+[2026-11-30 12:14:52 PM] [Render Stderr] FFmpeg output:
+[2026-11-30 12:14:52 PM] [Render Stderr] Error parsing options for input file -.
+[2026-11-30 12:14:52 PM] [Render Stderr] Error opening input files: Invalid argument
+[2026-11-30 12:14:52 PM] [Render Stderr] at System.Threading.CancellationToken.ThrowOperationCanceledException()
+[2026-11-30 12:14:52 PM] [Render Stderr] ---> System.OperationCanceledException: The operation was canceled.
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.SegmentCompositor.RenderSegment(Int32 workerId, Int32 totalWorkers, Int32 startTick, Int32 endTick, Int32 totalRenderTicks, Int64& completedTicks, Stopwatch stopwatch, FfmpegProcess ffmpegProcess, EncodingPlan mainPlan, FfmpegProcess maskProcess, CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCore.Rendering.SegmentCompositor.RenderSegment(Int32 workerId, Int32 totalWorkers, Int32 startTick, Int32 endTick, Int32 totalRenderTicks, Int64& completedTicks, Stopwatch stopwatch, FfmpegProcess ffmpegProcess, EncodingPlan mainPlan, FfmpegProcess maskProcess, CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.<>c__DisplayClass18_1.<ExecuteUnifiedSegmentsAsync>b__2()
+[2026-11-30 12:14:52 PM] [Render Stderr] at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+[2026-11-30 12:14:52 PM] [Render Stderr] at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+[2026-11-30 12:14:52 PM] [Render Stderr] --- End of inner exception stack trace ---
+[2026-11-30 12:14:52 PM] [Render Stderr] at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM] [Render Stderr] --- End of stack trace from previous location ---
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM] [Render Stderr] --- End of stack trace from previous location ---
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM] [Render Stderr] at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM] [Render Stderr] at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-11-30 12:14:52 PM] [Render] Chat rendering command failed with exit code 3762504530 for 5_i_m_only_sleeping_2026-11-29.json.
+[2026-11-30 12:14:52 PM] [INFO] - Loaded 1 of 1 chat GIFs from cache/download - 0 embedded, 1 cached, 0 newly downloaded, 0 unresolved.
+[2026-11-30 12:14:52 PM] [STATUS] - Fetching Images [1/2]
+[2026-11-30 12:14:52 PM] [INFO] - Loaded 22 BetterTTV emotes from cache/download - 22 cached, 0 newly downloaded.
+[2026-11-30 12:14:52 PM] [ERROR] - FFmpeg process for segment 1 exited unexpectedly with code -22.
+[2026-11-30 12:14:52 PM] [INFO] - Loaded 104 7TV emotes from cache/download - 104 cached, 0 newly downloaded.
+[2026-11-30 12:14:52 PM] [INFO] - Loaded 8 FFZ emotes from cache/download - 8 cached, 0 newly downloaded.
+[2026-11-30 12:14:52 PM] ChatRenderCLI 1.56.5 Copyright (c) lay295 and contributors
+[2026-11-30 12:14:52 PM] [STATUS] - Rendering Video 0% (0h0m0s Elapsed | 0h0m0s Remaining)
+[2026-11-30 12:14:52 PM] ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+[2026-11-30 12:14:52 PM]   configuration: --enable-gpl --enable-version3 --enable-static --disable-w32threads --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma --enable-zlib --enable-libcurl --enable-libsrt --enable-libssh --enable-libzmq --enable-avisynth --enable-sdl2 --enable-vapoursynth --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg --enable-libvpx --enable-mediafoundation --enable-libass --enable-libfreetype --enable-libfribidi --enable-libharfbuzz --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc --enable-vaapi --enable-openal --enable-libgme --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm --enable-libopencore-amrnb --enable-libopus --enable-libspeex --enable-libvorbis --enable-librubberband
+[2026-11-30 12:14:52 PM] FFmpeg output:
+[2026-11-30 12:14:52 PM]   libavutil      61. 19.100 / 61. 19.100
+[2026-11-30 12:14:52 PM]   libavformat    63. 16.100 / 63. 16.100
+[2026-11-30 12:14:52 PM]   built with gcc 16.2.0 (Rev6, Built by MSYS2 project)
+[2026-11-30 12:14:52 PM]   libavdevice    63.  5.100 / 63.  5.100
+[2026-11-30 12:14:52 PM]   libavfilter    12.  8.100 / 12.  8.100
+[2026-11-30 12:14:52 PM]   libswscale     10.  5.100 / 10.  5.100
+[2026-11-30 12:14:52 PM] [Render Complete Output]
+[2026-11-30 12:14:52 PM]   libavcodec     63. 24.100 / 63. 24.100
+[2026-11-30 12:14:52 PM] Option thread_queue_size (set the maximum number of queued packets per stream on the muxer) cannot be applied to input url - -- you are trying to apply an input option to an output file or vice versa. Move this option before the file it belongs to.
+[2026-11-30 12:14:52 PM] Error opening input files: Invalid argument
+[2026-11-30 12:14:52 PM] Error parsing options for input file -.
+[2026-11-30 12:14:52 PM] [ERROR] - FFmpeg process for segment 0 exited unexpectedly with code -22.
+[2026-11-30 12:14:52 PM] ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+[2026-11-30 12:14:52 PM] FFmpeg output:
+[2026-11-30 12:14:52 PM]   libswresample   7.  6.100 /  7.  6.100
+[2026-11-30 12:14:52 PM]   configuration: --enable-gpl --enable-version3 --enable-static --disable-w32threads --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma --enable-zlib --enable-libcurl --enable-libsrt --enable-libssh --enable-libzmq --enable-avisynth --enable-sdl2 --enable-vapoursynth --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg --enable-libvpx --enable-mediafoundation --enable-libass --enable-libfreetype --enable-libfribidi --enable-libharfbuzz --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc --enable-vaapi --enable-openal --enable-libgme --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm --enable-libopencore-amrnb --enable-libopus --enable-libspeex --enable-libvorbis --enable-librubberband
+[2026-11-30 12:14:52 PM]   libavcodec     63. 24.100 / 63. 24.100
+[2026-11-30 12:14:52 PM]   built with gcc 16.2.0 (Rev6, Built by MSYS2 project)
+[2026-11-30 12:14:52 PM]   libavformat    63. 16.100 / 63. 16.100
+[2026-11-30 12:14:52 PM]   libavdevice    63.  5.100 / 63.  5.100
+[2026-11-30 12:14:52 PM]   libavfilter    12.  8.100 / 12.  8.100
+[2026-11-30 12:14:52 PM]   libavutil      61. 19.100 / 61. 19.100
+[2026-11-30 12:14:52 PM]   libswresample   7.  6.100 /  7.  6.100
+[2026-11-30 12:14:52 PM] Option thread_queue_size (set the maximum number of queued packets per stream on the muxer) cannot be applied to input url - -- you are trying to apply an input option to an output file or vice versa. Move this option before the file it belongs to.
+[2026-11-30 12:14:52 PM] Error parsing options for input file -.
+[2026-11-30 12:14:52 PM]   libswscale     10.  5.100 / 10.  5.100
+[2026-11-30 12:14:52 PM] Unhandled exception. System.InvalidOperationException: FFmpeg process for segment 1 exited unexpectedly with code -22.
+[2026-11-30 12:14:52 PM] ffmpeg version 9.1-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+[2026-11-30 12:14:52 PM] Error opening input files: Invalid argument
+[2026-11-30 12:14:52 PM] FFmpeg output:
+[2026-11-30 12:14:52 PM]   built with gcc 16.2.0 (Rev6, Built by MSYS2 project)
+[2026-11-30 12:14:52 PM]   configuration: --enable-gpl --enable-version3 --enable-static --disable-w32threads --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma --enable-zlib --enable-libcurl --enable-libsrt --enable-libssh --enable-libzmq --enable-avisynth --enable-sdl2 --enable-vapoursynth --enable-libwebp --enable-libx264 --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg --enable-libvpx --enable-mediafoundation --enable-libass --enable-libfreetype --enable-libfribidi --enable-libharfbuzz --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec --enable-nvenc --enable-vaapi --enable-openal --enable-libgme --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm --enable-libopencore-amrnb --enable-libopus --enable-libspeex --enable-libvorbis --enable-librubberband
+[2026-11-30 12:14:52 PM]   libavutil      61. 19.100 / 61. 19.100
+[2026-11-30 12:14:52 PM]   libavformat    63. 16.100 / 63. 16.100
+[2026-11-30 12:14:52 PM]   libavcodec     63. 24.100 / 63. 24.100
+[2026-11-30 12:14:52 PM]   libswscale     10.  5.100 / 10.  5.100
+[2026-11-30 12:14:52 PM]   libswresample   7.  6.100 /  7.  6.100
+[2026-11-30 12:14:52 PM] Option thread_queue_size (set the maximum number of queued packets per stream on the muxer) cannot be applied to input url - -- you are trying to apply an input option to an output file or vice versa. Move this option before the file it belongs to.
+[2026-11-30 12:14:52 PM]   libavdevice    63.  5.100 / 63.  5.100
+[2026-11-30 12:14:52 PM] Error parsing options for input file -.
+[2026-11-30 12:14:52 PM]   libavfilter    12.  8.100 / 12.  8.100
+[2026-11-30 12:14:52 PM]    at System.Threading.CancellationToken.ThrowOperationCanceledException()
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCore.Rendering.SegmentCompositor.RenderSegment(Int32 workerId, Int32 totalWorkers, Int32 startTick, Int32 endTick, Int32 totalRenderTicks, Int64& completedTicks, Stopwatch stopwatch, FfmpegProcess ffmpegProcess, EncodingPlan mainPlan, FfmpegProcess maskProcess, CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM] Error opening input files: Invalid argument
+[2026-11-30 12:14:52 PM]    --- End of inner exception stack trace ---
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCore.Rendering.SegmentCompositor.RenderSegment(Int32 workerId, Int32 totalWorkers, Int32 startTick, Int32 endTick, Int32 totalRenderTicks, Int64& completedTicks, Stopwatch stopwatch, FfmpegProcess ffmpegProcess, EncodingPlan mainPlan, FfmpegProcess maskProcess, CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM]    at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+[2026-11-30 12:14:52 PM]  ---> System.OperationCanceledException: The operation was canceled.
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCore.ChatRenderer.<>c__DisplayClass18_1.<ExecuteUnifiedSegmentsAsync>b__2()
+[2026-11-30 12:14:52 PM] --- End of stack trace from previous location ---
+[2026-11-30 12:14:52 PM]    at System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(Thread threadPoolThread, ExecutionContext executionContext, ContextCallback callback, Object state)
+[2026-11-30 12:14:52 PM]    at System.Threading.Tasks.Task.ExecuteWithThreadLocal(Task& currentTaskSlot, Thread threadPoolThread)
+[2026-11-30 12:14:52 PM] --- End of stack trace from previous location ---
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCore.ChatRenderer.RenderAsyncImpl(FileInfo outputFileInfo, FileStream outputFs, FileInfo maskFileInfo, FileStream maskFs, CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCore.ChatRenderer.ExecuteUnifiedSegmentsAsync(SegmentCompositor compositor, List`1 segments, FileInfo outputFileInfo, FileInfo maskFileInfo, Int32 totalTicks, CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCLI.Modes.RenderChat.Render(ChatRenderArgs inputOptions)
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCLI.Program.Main(String[] args)
+[2026-11-30 12:14:52 PM]    at TwitchDownloaderCore.ChatRenderer.RenderVideoAsync(CancellationToken cancellationToken)
+[2026-11-30 12:14:52 PM]    at CommandLine.ParserResultExtensions.WithParsed[T](ParserResult`1 result, Action`1 action)

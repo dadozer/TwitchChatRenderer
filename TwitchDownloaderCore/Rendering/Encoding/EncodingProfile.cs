@@ -74,7 +74,7 @@ namespace TwitchDownloaderCore.Rendering.Encoding
         public static readonly FfmpegCodecPreset Vp9 = new(
             "VP9",
             StandardRawVideoInputArgs,
-            "-c:v libvpx-vp9 -crf 18 -b:v 0 -deadline realtime -cpu-used 8 -row-mt 1 -lag-in-frames 0 -frame-parallel 1 -static-thresh 1000 -aq-mode 3 -undershoot-pct 100 -pix_fmt yuva420p \"{save_path}\"",
+            "-c:v libvpx-vp9 -crf 18 -b:v 0 -deadline realtime -cpu-used 8 -row-mt 1 -lag-in-frames 0 -static-thresh 1000 -aq-mode 3 -undershoot-pct 100 -auto-alt-ref 0 -pix_fmt yuva420p \"{save_path}\"",
             SupportsTransparency: true);
 
         public static readonly FfmpegCodecPreset Rle = new(

@@ -1,7 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using System.Text;
 using TwitchDownloaderCLI.Models;
 using TwitchDownloaderCore.Interfaces;
+using TwitchDownloaderCore.Models.Render;
+using TwitchDownloaderCore.Rendering;
 
 namespace TwitchDownloaderCLI.Tools
 {
@@ -24,14 +27,29 @@ namespace TwitchDownloaderCLI.Tools
         private TimeSpan _lastTime2 = new(-1);
 
         private readonly LogLevel _logLevel;
+        private readonly ProgressOutputFormat _progressFormat;
         private readonly Lock _writeLock = new();
 
-        public CliTaskProgress(LogLevel logLevel)
+        public CliTaskProgress(LogLevel logLevel, ProgressOutputFormat progressFormat = ProgressOutputFormat.Default)
         {
             if ((logLevel & LogLevel.None) == 0)
             {
                 _logLevel = logLevel;
             }
+
+            _progressFormat = progressFormat;
+        }
+
+        public static ProgressOutputFormat ParseProgressFormat(string value)
+        {
+            return (value ?? "default").Trim().ToLowerInvariant() switch
+            {
+                "" or "default" or "status" => ProgressOutputFormat.Default,
+                "ffmpeg" or "ffmpeg-stderr" or "stderr" => ProgressOutputFormat.Ffmpeg,
+                "ffmpeg-stdout" => ProgressOutputFormat.FfmpegStdout,
+                "ffmpeg-progress" or "pipe" or "keyvalue" or "kv" => ProgressOutputFormat.FfmpegProgress,
+                _ => throw new NotSupportedException($"Invalid --progress-format '{value}'. Valid values are: default, ffmpeg, ffmpeg-stdout, and ffmpeg-progress.")
+            };
         }
 
         public void SetStatus(string status)
@@ -69,6 +87,7 @@ namespace TwitchDownloaderCLI.Tools
         public void SetTemplateStatus([StringSyntax(StringSyntaxAttribute.CompositeFormat)] string statusTemplate, int initialPercent, TimeSpan initialTime1, TimeSpan initialTime2)
         {
             if ((_logLevel & LogLevel.Status) == 0) return;
+            if (_progressFormat is ProgressOutputFormat.FfmpegStdout or ProgressOutputFormat.FfmpegProgress) return;
 
             lock (_writeLock)
             {
@@ -108,6 +127,7 @@ namespace TwitchDownloaderCLI.Tools
         public void ReportProgress(int percent, TimeSpan time1, TimeSpan time2)
         {
             if ((_logLevel & LogLevel.Status) == 0) return;
+            if (_progressFormat is ProgressOutputFormat.FfmpegStdout or ProgressOutputFormat.FfmpegProgress) return;
 
             lock (_writeLock)
             {
@@ -127,26 +147,76 @@ namespace TwitchDownloaderCLI.Tools
             }
         }
 
-        private int WriteSameLineMessage(string preamble, string message, int previousMessageLength)
+        public void ReportRenderTelemetry(in RenderTelemetrySnapshot telemetry)
         {
-            if (!_lastWriteHadNewLine)
+            if (_progressFormat == ProgressOutputFormat.Default)
             {
-                Console.Write('\r');
+                return;
             }
 
-            Console.Write(preamble);
-            Console.Write(message);
-
-            var messageLength = preamble.Length + message.Length;
-            if (messageLength < previousMessageLength)
+            lock (_writeLock)
             {
-                // Ensure that the previous line is completely overwritten
-                for (var i = 0; i < previousMessageLength - messageLength; i++)
+                switch (_progressFormat)
                 {
-                    Console.Write(' ');
+                    case ProgressOutputFormat.Ffmpeg:
+                        Console.Error.WriteLine(RenderProgressTracker.FormatFfmpegStatsLine(in telemetry));
+                        break;
+
+                    case ProgressOutputFormat.FfmpegStdout:
+                        if (!_lastWriteHadNewLine)
+                        {
+                            Console.WriteLine();
+                        }
+                        Console.WriteLine(RenderProgressTracker.FormatFfmpegStatsLine(in telemetry));
+                        _lastWriteHadNewLine = true;
+                        break;
+
+                    case ProgressOutputFormat.FfmpegProgress:
+                        if (!_lastWriteHadNewLine)
+                        {
+                            Console.WriteLine();
+                        }
+                        Console.WriteLine(RenderProgressTracker.FormatFfmpegProgressBlock(in telemetry));
+                        _lastWriteHadNewLine = true;
+                        break;
                 }
             }
+        }
 
+        public void WriteControlLine(string line)
+        {
+            lock (_writeLock)
+            {
+                if (!_lastWriteHadNewLine)
+                {
+                    Console.Write('\n');
+                }
+
+                Console.Write(line);
+                Console.Write('\n');
+                Console.Out.Flush();
+                _lastWriteHadNewLine = true;
+            }
+        }
+
+        private int WriteSameLineMessage(string preamble, string message, int previousMessageLength)
+        {
+            var messageLength = preamble.Length + message.Length;
+            var padding = messageLength < previousMessageLength ? previousMessageLength - messageLength : 0;
+            var sb = new StringBuilder((_lastWriteHadNewLine ? 0 : 1) + messageLength + padding);
+            if (!_lastWriteHadNewLine)
+            {
+                sb.Append('\r');
+            }
+
+            sb.Append(preamble);
+            sb.Append(message);
+            if (padding > 0)
+            {
+                sb.Append(' ', padding);
+            }
+
+            Console.Write(sb.ToString());
             return messageLength;
         }
 

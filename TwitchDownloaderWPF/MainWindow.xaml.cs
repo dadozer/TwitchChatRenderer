@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using TwitchDownloaderCore.Extensions;
+using TwitchDownloaderCore.Services;
 using TwitchDownloaderWPF.Properties;
 using TwitchDownloaderWPF.Services;
 using Xabe.FFmpeg;
@@ -42,7 +43,15 @@ namespace TwitchDownloaderWPF
                 var oldTitle = Title;
                 try
                 {
-                    await FFmpegDownloader.GetLatestVersion(FFmpegVersion.Official, new FfmpegDownloadProgress());
+                    var downloadProgress = new Progress<double>(percent => UpdateDownloadTitle((int)percent));
+                    try
+                    {
+                        await FfmpegDownloaderService.DownloadLatestAsync(Environment.CurrentDirectory, downloadProgress);
+                    }
+                    catch
+                    {
+                        await FFmpegDownloader.GetLatestVersion(FFmpegVersion.Official, new FfmpegDownloadProgress());
+                    }
                     FlashTaskbarIconIfNotForeground(TimeSpan.FromSeconds(3));
                 }
                 catch (Exception ex)
@@ -100,13 +109,36 @@ namespace TwitchDownloaderWPF
             _ = NativeFunctions.FlashWindowEx(ref stopFlashWInfo);
         }
 
+        private int _lastFfmpegDownloadPercent = -1;
+
+        private void UpdateDownloadTitle(int percent)
+        {
+            percent = Math.Clamp(percent, 0, 100);
+            if (percent <= _lastFfmpegDownloadPercent)
+            {
+                return;
+            }
+
+            _lastFfmpegDownloadPercent = percent;
+
+            var oldTitle = Title;
+            if (oldTitle.IndexOf('-') == -1) oldTitle += " -";
+
+            Title = string.Concat(
+                oldTitle.AsSpan(0, oldTitle.IndexOf('-')),
+                $"- Downloading FFmpeg {percent}%"
+            );
+        }
+
         private class FfmpegDownloadProgress : IProgress<ProgressInfo>
         {
             private int _lastPercent = -1;
 
             public void Report(ProgressInfo value)
             {
-                var percent = (int)(value.DownloadedBytes / (double)value.TotalBytes * 100);
+                if (value.TotalBytes <= 0) return;
+
+                var percent = Math.Clamp((int)(value.DownloadedBytes / (double)value.TotalBytes * 100), 0, 100);
 
                 if (percent > _lastPercent)
                 {

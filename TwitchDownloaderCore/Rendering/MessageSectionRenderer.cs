@@ -627,6 +627,18 @@ namespace TwitchDownloaderCore.Rendering
             FlushAllSections(sectionImages);
         }
 
+        private struct ActiveEmoteStack
+        {
+            public bool IsActive;
+            public int StartEmoteIndex;
+            public int StackStartX;
+            public int StackWidth;
+            public int SectionIndex;
+            public int SpanHeight;
+            public bool IsMultiSection;
+            public bool HighlightWords;
+        }
+
         private void DrawMessageContent(
             TimelineMessage message,
             TimelineMessageContent content,
@@ -650,6 +662,7 @@ namespace TwitchDownloaderCore.Rendering
                 return;
             }
 
+            ActiveEmoteStack activeEmoteStack = default;
             int bitsCount = content.BitsSpent;
             for (int f = 0; f < content.Fragments.Count; f++)
             {
@@ -657,7 +670,7 @@ namespace TwitchDownloaderCore.Rendering
                 if (!string.IsNullOrEmpty(fragment.EmoticonId))
                 {
                     _layout.FlushPendingLineText(ctx);
-                    DrawFirstPartyEmote(message, sectionImages, emotePositionList, ref drawPos, defaultPos, fragment, highlightWords, ctx);
+                    DrawFirstPartyEmote(message, sectionImages, emotePositionList, ref drawPos, defaultPos, fragment, highlightWords, ctx, ref activeEmoteStack);
                     continue;
                 }
 
@@ -667,7 +680,7 @@ namespace TwitchDownloaderCore.Rendering
                     foreach (var range in fragmentSpan.SplitAny(TextLayoutEngine.WhiteSpaceChars))
                     {
                         if (range.Start.Value == range.End.Value) continue;
-                        DrawFragmentPart(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragmentSpan[range], highlightWords, ctx);
+                        DrawFragmentPart(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragmentSpan[range], highlightWords, ctx, ref activeEmoteStack);
                     }
                     continue;
                 }
@@ -680,7 +693,7 @@ namespace TwitchDownloaderCore.Rendering
                     for (int r = 0; r < written; r++)
                     {
                         var fragmentPart = fragmentSpan[fragmentParts[r]];
-                        DrawFragmentPart(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragmentPart, highlightWords, ctx);
+                        DrawFragmentPart(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragmentPart, highlightWords, ctx, ref activeEmoteStack);
                     }
                 }
                 finally
@@ -701,13 +714,14 @@ namespace TwitchDownloaderCore.Rendering
             Point defaultPos,
             SectionRenderContext ctx)
         {
+            ActiveEmoteStack activeEmoteStack = default;
             var bodySpan = body.AsSpan();
             if (!TextLayoutEngine.NeedsRtlWordReordering(bodySpan))
             {
                 foreach (var range in bodySpan.SplitAny(TextLayoutEngine.WhiteSpaceChars))
                 {
                     if (range.Start.Value == range.End.Value) continue;
-                    DrawFragmentPart(sectionImages, emotePositionList, ref drawPos, defaultPos, 0, bodySpan[range], highlightWords, ctx, skipThird: true);
+                    DrawFragmentPart(sectionImages, emotePositionList, ref drawPos, defaultPos, 0, bodySpan[range], highlightWords, ctx, ref activeEmoteStack, skipThird: true);
                 }
                 _layout.FlushPendingLineText(ctx);
                 return;
@@ -720,7 +734,7 @@ namespace TwitchDownloaderCore.Rendering
                 var written = TextLayoutEngine.SwapRightToLeft(bodySpan.SplitAny(TextLayoutEngine.WhiteSpaceChars), bodyParts);
                 for (int r = 0; r < written; r++)
                 {
-                    DrawFragmentPart(sectionImages, emotePositionList, ref drawPos, defaultPos, 0, bodySpan[bodyParts[r]], highlightWords, ctx, skipThird: true);
+                    DrawFragmentPart(sectionImages, emotePositionList, ref drawPos, defaultPos, 0, bodySpan[bodyParts[r]], highlightWords, ctx, ref activeEmoteStack, skipThird: true);
                 }
             }
             finally
@@ -759,6 +773,7 @@ namespace TwitchDownloaderCore.Rendering
             ReadOnlySpan<char> fragmentPart,
             bool highlightWords,
             SectionRenderContext ctx,
+            ref ActiveEmoteStack activeEmoteStack,
             bool skipThird = false,
             bool skipEmoji = false,
             bool skipNonFont = false)
@@ -767,24 +782,25 @@ namespace TwitchDownloaderCore.Rendering
             if (!skipThird && thirdLookup.TryGetValue(fragmentPart, out var emote) && emote is not null)
             {
                 _layout.FlushPendingLineText(ctx);
-                DrawThirdPartyEmote(sectionImages, emotePositionList, ref drawPos, defaultPos, emote, highlightWords, ctx);
+                DrawThirdPartyEmote(sectionImages, emotePositionList, ref drawPos, defaultPos, emote, highlightWords, ctx, ref activeEmoteStack);
             }
-            else if (bitsCount > 0 && TryFlushAndDrawBits(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragmentPart, ctx))
+            else if (bitsCount > 0 && TryFlushAndDrawBits(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragmentPart, ctx, ref activeEmoteStack))
             {
                 // Drawn cheermote
             }
             else if (!skipEmoji && _options.EmojiVendor != EmojiVendor.None && _assets.ContainsEmoji(fragmentPart, out var firstEmoji))
             {
                 _layout.FlushPendingLineText(ctx);
-                DrawEmojiMessage(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragmentPart, highlightWords, ctx, firstEmoji);
+                DrawEmojiMessage(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragmentPart, highlightWords, ctx, ref activeEmoteStack, firstEmoji);
             }
             else if (!skipNonFont && (!ctx.MessageFont.ContainsGlyphs(fragmentPart) || fragmentPart.LengthInTextElements() < fragmentPart.Length))
             {
                 _layout.FlushPendingLineText(ctx);
-                DrawNonFontMessage(sectionImages, ref drawPos, defaultPos, fragmentPart, highlightWords, ctx);
+                DrawNonFontMessage(sectionImages, ref drawPos, defaultPos, fragmentPart, highlightWords, ctx, ref activeEmoteStack);
             }
             else
             {
+                activeEmoteStack = default;
                 _layout.DrawOrBufferPlainMessageWord(fragmentPart, sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos, highlightWords, ctx);
             }
         }
@@ -797,10 +813,11 @@ namespace TwitchDownloaderCore.Rendering
             Point defaultPos,
             int bitsCount,
             ReadOnlySpan<char> fragmentPart,
-            SectionRenderContext ctx)
+            SectionRenderContext ctx,
+            ref ActiveEmoteStack activeEmoteStack)
         {
             _layout.FlushPendingLineText(ctx);
-            return TryDrawBits(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragmentPart);
+            return TryDrawBits(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragmentPart, ref activeEmoteStack);
         }
 
         private bool TryDrawBits(
@@ -809,7 +826,8 @@ namespace TwitchDownloaderCore.Rendering
             ref Point drawPos,
             Point defaultPos,
             int bitsCount,
-            ReadOnlySpan<char> fragmentString)
+            ReadOnlySpan<char> fragmentString,
+            ref ActiveEmoteStack activeEmoteStack)
         {
             if (bitsCount < 1)
             {
@@ -825,15 +843,27 @@ namespace TwitchDownloaderCore.Rendering
             {
                 var tieredEmote = currentCheerEmote.GetTier(bitsAmount).Value;
                 var emoteImageInfo = tieredEmote.Info;
-                if (drawPos.X + emoteImageInfo.Width > _options.ChatWidth - _options.SidePadding * 2)
+                if (drawPos.X > defaultPos.X && drawPos.X + emoteImageInfo.Width > _options.ChatWidth - _options.SidePadding * 2)
                 {
                     _layout.AddImageSection(sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos);
                 }
 
+                int sectionIndex = sectionImages.Count - 1;
                 var emotePoint = new Point
                 {
                     X = drawPos.X,
-                    Y = (int)((sectionImages.Count - 1) * _options.SectionHeight + ((_options.SectionHeight - emoteImageInfo.Height) / 2.0))
+                    Y = (int)(sectionIndex * _options.SectionHeight + ((_options.SectionHeight - emoteImageInfo.Height) / 2.0))
+                };
+                activeEmoteStack = new ActiveEmoteStack
+                {
+                    IsActive = true,
+                    StartEmoteIndex = emotePositionList.Count,
+                    StackStartX = emotePoint.X,
+                    StackWidth = emoteImageInfo.Width,
+                    SectionIndex = sectionIndex,
+                    SpanHeight = _options.SectionHeight,
+                    IsMultiSection = false,
+                    HighlightWords = false
                 };
                 emotePositionList.Add(new EmotePosition(emotePoint, tieredEmote));
                 drawPos.X += emoteImageInfo.Width + _options.EmoteSpacing;
@@ -851,7 +881,8 @@ namespace TwitchDownloaderCore.Rendering
             Point defaultPos,
             TimelineFragment fragment,
             bool highlightWords,
-            SectionRenderContext ctx)
+            SectionRenderContext ctx,
+            ref ActiveEmoteStack activeEmoteStack)
         {
             var emoteLookup = _assets.FirstPartyEmotes.GetAlternateLookup<ReadOnlySpan<char>>();
             if (!string.IsNullOrEmpty(fragment.EmoticonId)
@@ -869,23 +900,27 @@ namespace TwitchDownloaderCore.Rendering
                 }
 
                 SKImageInfo emoteInfo = emote.Info;
-                if (drawPos.X + emoteInfo.Width > _options.ChatWidth - _options.SidePadding * 2)
+                if (drawPos.X > defaultPos.X && drawPos.X + emoteInfo.Width > _options.ChatWidth - _options.SidePadding * 2)
                 {
                     _layout.AddImageSection(sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos);
                 }
 
                 Point emotePoint;
+                int startSectionIdx;
+                int spanHeight;
+                bool isMultiSection;
                 if (isGigantified && emoteInfo.Height > _options.SectionHeight)
                 {
                     int emoteX = drawPos.X;
-                    int startSectionIdx = sectionImages.Count - 1;
+                    startSectionIdx = sectionImages.Count - 1;
                     int sectionsSpanned = Math.Max(1, (int)Math.Ceiling(emoteInfo.Height / (double)_options.SectionHeight));
                     for (int s = 1; s < sectionsSpanned; s++)
                     {
                         _layout.AddImageSection(sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos);
                     }
 
-                    int spanHeight = sectionsSpanned * _options.SectionHeight;
+                    spanHeight = sectionsSpanned * _options.SectionHeight;
+                    isMultiSection = true;
                     emotePoint = new Point
                     {
                         X = emoteX,
@@ -895,10 +930,13 @@ namespace TwitchDownloaderCore.Rendering
                 }
                 else
                 {
+                    startSectionIdx = sectionImages.Count - 1;
+                    spanHeight = _options.SectionHeight;
+                    isMultiSection = false;
                     emotePoint = new Point
                     {
                         X = drawPos.X,
-                        Y = (int)((sectionImages.Count - 1) * _options.SectionHeight + ((_options.SectionHeight - emoteInfo.Height) / 2.0))
+                        Y = (int)(startSectionIdx * _options.SectionHeight + ((spanHeight - emoteInfo.Height) / 2.0))
                     };
 
                     if (highlightWords)
@@ -911,10 +949,22 @@ namespace TwitchDownloaderCore.Rendering
                     drawPos.X += emoteInfo.Width + _options.EmoteSpacing;
                 }
 
+                activeEmoteStack = new ActiveEmoteStack
+                {
+                    IsActive = true,
+                    StartEmoteIndex = emotePositionList.Count,
+                    StackStartX = emotePoint.X,
+                    StackWidth = emoteInfo.Width,
+                    SectionIndex = startSectionIdx,
+                    SpanHeight = spanHeight,
+                    IsMultiSection = isMultiSection,
+                    HighlightWords = highlightWords
+                };
                 emotePositionList.Add(new EmotePosition(emotePoint, emote));
             }
             else
             {
+                activeEmoteStack = default;
                 _layout.DrawText(fragment.Text, ctx.MessageFont, true, sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos, highlightWords, ctx);
             }
         }
@@ -926,13 +976,14 @@ namespace TwitchDownloaderCore.Rendering
             Point defaultPos,
             TwitchEmote twitchEmote,
             bool highlightWords,
-            SectionRenderContext ctx)
+            SectionRenderContext ctx,
+            ref ActiveEmoteStack activeEmoteStack)
         {
             SKImageInfo emoteInfo = twitchEmote.Info;
             var emotePoint = new Point();
-            if (!twitchEmote.IsZeroWidth)
+            if (!twitchEmote.IsZeroWidth || !activeEmoteStack.IsActive)
             {
-                if (drawPos.X + emoteInfo.Width > _options.ChatWidth - _options.SidePadding * 2)
+                if (drawPos.X > defaultPos.X && drawPos.X + emoteInfo.Width > _options.ChatWidth - _options.SidePadding * 2)
                 {
                     _layout.AddImageSection(sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos);
                 }
@@ -944,15 +995,70 @@ namespace TwitchDownloaderCore.Rendering
                     canvas.DrawRect(drawPos.X, 0, emoteInfo.Width + _options.EmoteSpacing, _options.SectionHeight, paint);
                 }
 
+                int sectionIndex = sectionImages.Count - 1;
                 emotePoint.X = drawPos.X;
+                emotePoint.Y = (int)(sectionIndex * _options.SectionHeight + ((_options.SectionHeight - emoteInfo.Height) / 2.0));
                 drawPos.X += emoteInfo.Width + _options.EmoteSpacing;
-            }
-            else
-            {
-                emotePoint.X = drawPos.X - _options.EmoteSpacing - emoteInfo.Width;
+
+                activeEmoteStack = new ActiveEmoteStack
+                {
+                    IsActive = true,
+                    StartEmoteIndex = emotePositionList.Count,
+                    StackStartX = emotePoint.X,
+                    StackWidth = emoteInfo.Width,
+                    SectionIndex = sectionIndex,
+                    SpanHeight = _options.SectionHeight,
+                    IsMultiSection = false,
+                    HighlightWords = highlightWords
+                };
+                emotePositionList.Add(new EmotePosition(emotePoint, twitchEmote));
+                return;
             }
 
-            emotePoint.Y = (int)((sectionImages.Count - 1) * _options.SectionHeight + ((_options.SectionHeight - emoteInfo.Height) / 2.0));
+            if (emoteInfo.Width > activeEmoteStack.StackWidth)
+            {
+                bool wrapped = false;
+                if (!activeEmoteStack.IsMultiSection
+                    && !activeEmoteStack.HighlightWords
+                    && activeEmoteStack.StackStartX > defaultPos.X
+                    && activeEmoteStack.StackStartX + emoteInfo.Width > _options.ChatWidth - _options.SidePadding * 2)
+                {
+                    _layout.AddImageSection(sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos);
+                    activeEmoteStack.SectionIndex = sectionImages.Count - 1;
+                    activeEmoteStack.StackStartX = drawPos.X;
+                    wrapped = true;
+                }
+
+                int previousStackWidth = activeEmoteStack.StackWidth;
+                activeEmoteStack.StackWidth = emoteInfo.Width;
+
+                if (activeEmoteStack.HighlightWords && !wrapped)
+                {
+                    var canvas = sectionImages[activeEmoteStack.SectionIndex].Canvas;
+                    var paint = TextLayoutEngine.GetCachedPaint(AssetCatalog.Purple, ctx.PaintCache);
+                    canvas.DrawRect(
+                        activeEmoteStack.StackStartX + previousStackWidth + _options.EmoteSpacing,
+                        0,
+                        emoteInfo.Width - previousStackWidth,
+                        _options.SectionHeight,
+                        paint);
+                }
+
+                for (int i = activeEmoteStack.StartEmoteIndex; i < emotePositionList.Count; i++)
+                {
+                    var existing = emotePositionList[i];
+                    int centeredX = activeEmoteStack.StackStartX + (activeEmoteStack.StackWidth - existing.Emote.Width) / 2;
+                    int adjustedY = wrapped
+                        ? (int)(activeEmoteStack.SectionIndex * _options.SectionHeight + ((activeEmoteStack.SpanHeight - existing.Emote.Height) / 2.0))
+                        : existing.DrawPoint.Y;
+                    emotePositionList[i] = new EmotePosition(new Point { X = centeredX, Y = adjustedY }, existing.Emote);
+                }
+
+                drawPos.X = activeEmoteStack.StackStartX + activeEmoteStack.StackWidth + _options.EmoteSpacing;
+            }
+
+            emotePoint.X = activeEmoteStack.StackStartX + (activeEmoteStack.StackWidth - emoteInfo.Width) / 2;
+            emotePoint.Y = (int)(activeEmoteStack.SectionIndex * _options.SectionHeight + ((activeEmoteStack.SpanHeight - emoteInfo.Height) / 2.0));
             emotePositionList.Add(new EmotePosition(emotePoint, twitchEmote));
         }
 
@@ -965,6 +1071,7 @@ namespace TwitchDownloaderCore.Rendering
             ReadOnlySpan<char> fragment,
             bool highlightWords,
             SectionRenderContext ctx,
+            ref ActiveEmoteStack activeEmoteStack,
             int firstEmoji = -1)
         {
             var emojiMatches = new List<string>();
@@ -1001,7 +1108,7 @@ namespace TwitchDownloaderCore.Rendering
                 var written = textElement.CopyToExcept(lookupKey, AssetCatalog.EmojiExcludeChars);
                 if (!_assets.TryGetEmojiImage(lookupKey[..written], out var emojiImage))
                 {
-                    emojiImage = SplitZwjEmoji(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, highlightWords, textElement, ctx);
+                    emojiImage = SplitZwjEmoji(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, highlightWords, textElement, ctx, ref activeEmoteStack);
                     emojiImage ??= _assets.LookupEmojiSlow(textElement, emojiMatches);
                     if (emojiImage is null)
                     {
@@ -1012,14 +1119,14 @@ namespace TwitchDownloaderCore.Rendering
 
                 if (nonEmojiLen > 0)
                 {
-                    DrawFragmentPart(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragment.Slice(nonEmojiStart, nonEmojiLen), highlightWords, ctx, true, true);
+                    DrawFragmentPart(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragment.Slice(nonEmojiStart, nonEmojiLen), highlightWords, ctx, ref activeEmoteStack, true, true);
                     _layout.FlushPendingLineText(ctx);
                     nonEmojiStart += nonEmojiLen;
                     nonEmojiLen = 0;
                 }
 
                 SKImageInfo emojiImageInfo = emojiImage.Info;
-                if (drawPos.X + emojiImageInfo.Width > _options.ChatWidth - _options.SidePadding * 2)
+                if (drawPos.X > defaultPos.X && drawPos.X + emojiImageInfo.Width > _options.ChatWidth - _options.SidePadding * 2)
                 {
                     _layout.AddImageSection(sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos);
                 }
@@ -1038,13 +1145,14 @@ namespace TwitchDownloaderCore.Rendering
                 }
 
                 canvas.DrawImage(emojiImage, emotePoint.X, emotePoint.Y);
+                activeEmoteStack = default;
                 nonEmojiStart += elementLength;
                 drawPos.X += emojiImageInfo.Width + _options.EmoteSpacing;
             }
 
             if (nonEmojiLen > 0)
             {
-                DrawFragmentPart(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragment.Slice(nonEmojiStart, nonEmojiLen), highlightWords, ctx, true, true);
+                DrawFragmentPart(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, fragment.Slice(nonEmojiStart, nonEmojiLen), highlightWords, ctx, ref activeEmoteStack, true, true);
                 _layout.FlushPendingLineText(ctx);
             }
         }
@@ -1057,7 +1165,8 @@ namespace TwitchDownloaderCore.Rendering
             int bitsCount,
             bool highlightWords,
             ReadOnlySpan<char> textElement,
-            SectionRenderContext ctx)
+            SectionRenderContext ctx,
+            ref ActiveEmoteStack activeEmoteStack)
         {
             if (!textElement.Contains(ZERO_WIDTH_JOINER))
             {
@@ -1070,7 +1179,7 @@ namespace TwitchDownloaderCore.Rendering
             {
                 if (!subEmoji.IsEmpty)
                 {
-                    DrawEmojiMessage(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, subEmoji, highlightWords, ctx);
+                    DrawEmojiMessage(sectionImages, emotePositionList, ref drawPos, defaultPos, bitsCount, subEmoji, highlightWords, ctx, ref activeEmoteStack);
                 }
 
                 subEmoji = textElement[range];
@@ -1087,7 +1196,8 @@ namespace TwitchDownloaderCore.Rendering
             Point defaultPos,
             ReadOnlySpan<char> fragment,
             bool highlightWords,
-            SectionRenderContext ctx)
+            SectionRenderContext ctx,
+            ref ActiveEmoteStack activeEmoteStack)
         {
             fragment = fragment.Trim('\uFE0F');
 
@@ -1100,6 +1210,7 @@ namespace TwitchDownloaderCore.Rendering
                 }
             }
 
+            bool drewVisibleGlyphs = false;
             var inFontBuffer = new StringBuilder();
             var nonFontBuffer = new StringBuilder();
             for (int j = 0; j < fragment.Length; j++)
@@ -1110,6 +1221,7 @@ namespace TwitchDownloaderCore.Rendering
                     {
                         _layout.DrawText(inFontBuffer.ToString(), ctx.MessageFont, false, sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos, highlightWords, ctx);
                         inFontBuffer.Clear();
+                        drewVisibleGlyphs = true;
                     }
                     if (nonFontBuffer.Length > 0)
                     {
@@ -1117,6 +1229,7 @@ namespace TwitchDownloaderCore.Rendering
                         nonFontFallbackFont.Color = _options.MessageColor;
                         _layout.DrawText(nonFontBuffer.ToString(), nonFontFallbackFont, false, sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos, highlightWords, ctx);
                         nonFontBuffer.Clear();
+                        drewVisibleGlyphs = true;
                     }
 
                     var utf32Char = char.ConvertToUtf32(fragment[j], fragment[j + 1]);
@@ -1125,6 +1238,7 @@ namespace TwitchDownloaderCore.Rendering
                         var highSurrogateFallbackFont = _layout.GetFallbackFont(utf32Char, ctx.FallbackFontCache);
                         highSurrogateFallbackFont.Color = _options.MessageColor;
                         _layout.DrawText(fragment.Slice(j, 2), highSurrogateFallbackFont, false, sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos, highlightWords, ctx);
+                        drewVisibleGlyphs = true;
                     }
                     j++;
                 }
@@ -1134,6 +1248,7 @@ namespace TwitchDownloaderCore.Rendering
                     {
                         _layout.DrawText(inFontBuffer.ToString(), ctx.MessageFont, false, sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos, highlightWords, ctx);
                         inFontBuffer.Clear();
+                        drewVisibleGlyphs = true;
                     }
 
                     nonFontBuffer.Append(fragment[j]);
@@ -1146,6 +1261,7 @@ namespace TwitchDownloaderCore.Rendering
                         fallbackFont.Color = _options.MessageColor;
                         _layout.DrawText(nonFontBuffer.ToString(), fallbackFont, false, sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos, highlightWords, ctx);
                         nonFontBuffer.Clear();
+                        drewVisibleGlyphs = true;
                     }
 
                     inFontBuffer.Append(fragment[j]);
@@ -1158,12 +1274,19 @@ namespace TwitchDownloaderCore.Rendering
                 fallbackFont.Color = _options.MessageColor;
                 _layout.DrawText(nonFontBuffer.ToString(), fallbackFont, true, sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos, highlightWords, ctx);
                 nonFontBuffer.Clear();
+                drewVisibleGlyphs = true;
             }
 
             if (inFontBuffer.Length > 0)
             {
                 _layout.DrawText(inFontBuffer.ToString(), ctx.MessageFont, true, sectionImages, _assets.SectionImageCache, ref drawPos, defaultPos, highlightWords, ctx);
                 inFontBuffer.Clear();
+                drewVisibleGlyphs = true;
+            }
+
+            if (drewVisibleGlyphs)
+            {
+                activeEmoteStack = default;
             }
         }
 

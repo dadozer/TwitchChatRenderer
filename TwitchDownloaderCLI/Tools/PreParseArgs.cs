@@ -20,7 +20,7 @@ namespace TwitchDownloaderCLI.Tools
             if (args.Length > 0)
             {
                 var firstArgLower = args[0].ToLowerInvariant();
-                if (firstArgLower is "chatrender" or "ffmpeg" or "cache" or "help" or "--help" or "version" or "--version")
+                if (firstArgLower is "chatrender" or "chatpreview" or "ffmpeg" or "cache" or "help" or "--help" or "version" or "--version")
                 {
                     args[0] = firstArgLower;
                     return args;

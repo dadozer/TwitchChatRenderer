@@ -22,6 +22,7 @@ A high-performance, 100% drop-in compatible command-line tool engineered to rend
   - [Events, Overlays & Extended Schema (`v2.0-extended`)](#events-overlays--extended-schema-v20-extended)
   - [FFmpeg & Video Encoding Arguments](#ffmpeg--video-encoding-arguments)
   - [System & Temporary Paths](#system--temporary-paths)
+- [Mode: `chatpreview`](#mode-chatpreview)
 - [Mode: `ffmpeg`](#mode-ffmpeg)
 - [Mode: `cache`](#mode-cache)
 - [Video Production Guides](#video-production-guides)
@@ -73,15 +74,20 @@ In addition to 100% compatibility with upstream `TwitchDownloaderCLI chatrender`
    - Streams `.json` / `.json.gz` / UTF-8/16/32 BOM archives in a single pass via source-generated `ChatJsonContext` (with strict `--offline` purity and zero intermediate `JsonDocument` DOM), compiles an immutable `CanonicalTimeline` (`TimelineCompiler`) with zero render-time `Comment.Clone()` calls, decodes emojis from an in-memory `ZipArchive`, and evicts off-screen frames via `--image-cache-mb` (default `256` MB).
 7. **Smart `"Inter"` Font Resolution**:
    - Passing `--font Inter` automatically uses the built-in `Inter Embedded` typeface when `"Inter"` is not installed in the OS font catalog, avoiding unintended fallback to system defaults.
+8. **Dedicated Render Preview Subcommand (`chatpreview`)**:
+   - Generates static image previews (`.png`, `.webp`, `.jpg` — no FFmpeg required) or short video clips (default `5s` at `25%` of effective render length) using the full production pipeline over a non-mutating sliced timeline (~200 backfill messages + active overlays) or a built-in ~48s **Sample Chat** when `-i` is omitted. Emits machine-parseable `[PREVIEW]` metadata to stdout (see [`../docs/CLI_CHAT_PREVIEW_SPEC.md`](../docs/CLI_CHAT_PREVIEW_SPEC.md)).
+9. **Process Orchestrator IPC Control (`--ipc-control`)**:
+   - Opt-in line-oriented `stdin`/`stdout` control protocol (`PAUSE`, `RESUME`, `CANCEL`, `STATUS`) with `[CTRL]` handshake lines and deadlock-free worker/FFmpeg suspension (`NtSuspendProcess`/`NtResumeProcess` on Windows, `SIGSTOP`/`SIGCONT` on Unix) plus clean process-tree teardown on cancel (exit code `130`).
 
 ---
 
 ## Overview & Invocation Syntax
 
-ChatRenderCLI supports three execution verbs:
+ChatRenderCLI supports four execution verbs:
 1. **`chatrender`**: Renders chat logs into video.
-2. **`ffmpeg`**: Downloads or verifies standalone FFmpeg.
-3. **`cache`**: Manages and clears cached emotes, badges, and GIF resolutions.
+2. **`chatpreview`**: Generates a static image or short video preview of rendered chat (using a chat JSON or the built-in Sample Chat).
+3. **`ffmpeg`**: Downloads or verifies standalone FFmpeg.
+4. **`cache`**: Manages and clears cached emotes, badges, and GIF resolutions.
 
 ### Direct Invocation (No Verb Required)
 Because rendering is the primary operation, ChatRenderCLI automatically assumes `chatrender` if the first argument starts with `-`. All three of the following commands are completely equivalent:
@@ -162,6 +168,29 @@ Arguments available across all modes.
 - Video output framerate in frames per second (FPS). Common values: `30`, `60`, `120`.
 - At high framerates (60+ FPS), the engine's zero-allocation repeat counting, direct YUV dirty-region emote blitting, and O(1) next-transition short-circuiting prevent CPU waste on unchanged ticks.
 
+#### `--vfr`
+- **Type**: `bool` (Default: `false`)
+- Outputs a variable framerate (VFR) video (`-fps_mode passthrough`) containing only unique chat/emote frames instead of expanding static stretches to constant framerate via `-vf fps={fps}`.
+- Significantly reduces encode time and output file size when compositing downstream directly with FFmpeg (e.g., `overlay` / `overlay_cuda`), while preserving `--framerate` tick precision for animations and timestamps. Leave disabled (`false`) when importing into NLEs like Premiere Pro or DaVinci Resolve that prefer constant framerate media.
+
+#### `--progress-format`
+- **Type**: `string` (Default: `default`)
+- Controls how aggregated, smoothed render progress (measured from actual FFmpeg worker encode time across all parallel segments on a steady 500ms cadence) is emitted:
+  - `default`: Standard `[STATUS] - Rendering Video X% (Elapsed | Remaining)` on `stdout`, now backed by real FFmpeg encode time and sliding-window EMA ETA smoothing.
+  - `ffmpeg` (aliases: `ffmpeg-stderr`, `stderr`): Emits unified FFmpeg-identical single-line stats (`frame=... fps=... q=-0.0 size=...KiB time=HH:MM:SS.cc bitrate=...kbits/s speed=...x`) on `stderr` (while keeping `[STATUS]` on `stdout`).
+  - `ffmpeg-stdout`: Emits the same unified FFmpeg single-line stats on `stdout` instead of `[STATUS]` percentage overwrites.
+  - `ffmpeg-progress` (aliases: `pipe`, `keyvalue`, `kv`): Emits FFmpeg `-progress pipe:1` key=value blocks (`frame=`, `fps=`, `total_size=`, `out_time_us=`, `out_time_ms=`, `out_time=`, `speed=`, `progress=continue|end`) on `stdout`. Combine with `--log-level Error` for a pure telemetry stream on `stdout`.
+
+#### `--ipc-control` *(NEW)*
+- **Type**: `bool` (Default: `false`)
+- Enables the line-oriented UTF-8 `stdin`/`stdout` IPC control protocol for external orchestrators (supported on both `chatrender` and `chatpreview`).
+- On startup, immediately flushes `[CTRL] READY capabilities=pause,resume,cancel` to `stdout`.
+- Accepts newline-terminated commands on `stdin` (case-insensitive):
+  - `PAUSE`: Parks C# frame-producer threads at a safe frame boundary, suspends active child FFmpeg processes (`NtSuspendProcess` on Windows; `SIGSTOP` on Linux/macOS), pauses internal stall watchdogs, and emits `[CTRL] STATE PAUSED phase=<phase> workers=<count>` (or `[CTRL] STATE PAUSING reason=<phase>` while transitioning to a safe boundary).
+  - `RESUME`: Resumes child FFmpeg processes first (`NtResumeProcess` / `SIGCONT`), re-anchors ETA/watchdog timestamps, unblocks C# worker threads, and emits `[CTRL] STATE RUNNING`.
+  - `CANCEL`: Triggers clean cancellation even while paused, kills all child FFmpeg process trees, deletes temporary segment/partial output files, and exits cleanly with exit code `130`.
+  - `STATUS`: Re-emits the current `[CTRL] STATE ...` line for state reconciliation.
+
 #### `--update-rate`
 - **Type**: `double` (Default: `0.2`)
 - Time interval in seconds between chat scroll updates. For example, `0.2` updates the chat scroll position every 200 milliseconds (every 12 ticks at 60 FPS).
@@ -176,7 +205,7 @@ Arguments available across all modes.
 
 #### `--sharpening`
 - **Type**: `bool` (Default: `false`)
-- Applies FFmpeg `smartblur` sharpening (`smartblur=lr=1:ls=-1.0`) to the primary video stream (automatically omitted on `--generate-mask` streams). Composed directly into `-vf` *before* `fps={fps}` by `FfmpegPipelineBuilder` so sharpening executes once per unique frame while preserving direct planar `yuv420p`/`yuva420p` and `-f nut` VFR piping. Recommended primarily for high-resolution renders (`--font-size` 24+).
+- Applies FFmpeg `smartblur` sharpening (`smartblur=lr=1:ls=-1.0`) to the primary video stream (automatically omitted on `--generate-mask` streams). Composed directly into `-vf` *before* `fps={fps}` (or without `fps={fps}` when `--vfr` is enabled) by `FfmpegPipelineBuilder` so sharpening executes once per unique frame while preserving direct planar `yuv420p`/`yuva420p` and `-f nut` VFR piping. Recommended primarily for high-resolution renders (`--font-size` 24+).
 
 #### `--generate-mask`
 - **Type**: `bool` (Default: `false`)
@@ -369,7 +398,7 @@ Top overlay widgets can be rendered as sticky headers at the top of the video fr
 
 ##### `--prediction-mode`
 - **Type**: `OverlayWidgetMode` (Default: `StickyTop`)
-- Controls how Twitch Predictions (`events[]` with `type == "prediction"`) are displayed. Valid values: `StickyTop`, `ChatScroll`, `Off`.
+- Controls how Twitch Predictions (`events[]` with `type == "prediction"`) are displayed. Valid values: `StickyTop`, `ChatScroll`, `Off`. When a prediction with more than 2 outcomes locks (`LOCKED`), `StickyTop` mode automatically compacts its outcomes into a space-saving 2-column grid (preserving original outcome order) so tall multi-option predictions stay concise.
 
 ##### `--poll-mode`
 - **Type**: `OverlayWidgetMode` (Default: `StickyTop`)
@@ -455,14 +484,14 @@ All accented message types share a unified left accent bar thickness (`AccentStr
 - Arguments passed to FFmpeg before `-i -`.
 - Default: `-framerate {fps} -f rawvideo -analyzeduration {max_int} -probesize {max_int} -pix_fmt {pix_fmt} -video_size {width}x{height} -i -`
 - Supported template tokens: `{fps}`, `{max_int}`, `{pix_fmt}`, `{width}`, `{height}`.
-- **Automatic Planar YUV & NUT VFR Negotiation**: When standard `-f rawvideo ... -i -` input args are used without custom user `-vf` / `-filter_complex` filters, `FfmpegPipelineBuilder` automatically negotiates `yuva420p` or `yuv420p` for `{pix_fmt}` and upgrades the pipe to timestamped `-f nut` (`NutPipeMuxer` + `-vf fps={fps}`) so stationary ticks require zero duplicate pipe writes. Passing custom video filters seamlessly falls back to standard CFR `rawvideo`.
+- **Automatic Planar YUV & NUT VFR Negotiation**: When standard `-f rawvideo ... -i -` input args are used without custom user `-vf` / `-filter_complex` filters, `FfmpegPipelineBuilder` automatically negotiates `yuva420p` or `yuv420p` for `{pix_fmt}` and upgrades the pipe to timestamped `-f nut` with fast stream probing (`-analyzeduration 1 -probesize 4096`) so stationary ticks require zero duplicate pipe writes. By default (`--vfr false`), FFmpeg expands timestamps to constant framerate via `-vf fps={fps}`; when `--vfr` is enabled, `fps={fps}` is omitted and `-fps_mode passthrough` emits VFR frames directly. Passing custom video filters seamlessly falls back to standard CFR `rawvideo`.
 
 #### `--output-args`
 - **Type**: `string`
 - Arguments passed to FFmpeg after the input stream to configure video encoding.
 - Default: `-c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p "{save_path}"`
 - Supported template tokens: `{fps}`, `{width}`, `{height}`, `{max_int}`, `{save_path}`.
-- **Automatic VP9 Tuning**: Unless `-deadline best`/`good` is explicitly specified, `FfmpegPipelineBuilder` optimizes `libvpx-vp9` output flags with `-deadline realtime -cpu-used 8 -row-mt 1 -lag-in-frames 0 -frame-parallel 1 -static-thresh 1000 -aq-mode 3 -undershoot-pct 100`, per-worker `-threads`, width-aware `-tile-columns 0/1/2 -tile-rows 1` (`0` for `<512px`, `1` for `<1024px`, `2` for `1024px+`), and `-g <clamp(fps*8, 120, 600)>`.
+- **Automatic VP9 Tuning**: Unless `-deadline best`/`good` is explicitly specified, `FfmpegPipelineBuilder` optimizes `libvpx-vp9` output flags with `-deadline realtime -cpu-used 8 -row-mt 1 -lag-in-frames 0 -static-thresh 1000 -aq-mode 3 -undershoot-pct 100`, per-worker `-threads`, width-aware `-tile-columns 0/1/2 -tile-rows 1` (`0` for `<512px`, `1` for `<1024px`, `2` for `1024px+`), and `-g <clamp(fps*8, 120, 600)>` (or `-g 120` when `--vfr` is enabled). When `yuva420p` alpha is requested, `-auto-alt-ref 0` is always applied (including `-deadline best`/`good` modes) to prevent VP9 alt-ref alpha corruption.
 
 ---
 
@@ -478,13 +507,44 @@ All accented message types share a unified left accent bar thickness (`AccentStr
 
 ---
 
+## Mode: `chatpreview`
+
+Generates a fast static image preview or short video preview clip using the exact same rendering engine, layout, overlays, and encoding arguments as `chatrender`. For the full upstream automation contract and TypeScript parser snippet, see [`../docs/CLI_CHAT_PREVIEW_SPEC.md`](../docs/CLI_CHAT_PREVIEW_SPEC.md).
+
+- **100% Shared Flag Compatibility**: Accepts every rendering, styling, font, emote, overlay, trim (`-b`/`-e`), FFmpeg, and `--ipc-control` flag from `chatrender`.
+- **Optional `-i` / `--input`**:
+  - When `-i <chat.json>` is provided, slices only the preview window plus ~200 preceding backfill messages and active sticky overlays for fast ~1–2s asset loading even on 10-hour VODs.
+  - When `-i` is omitted, renders the built-in self-contained **Sample Chat** (~48s with synthetic badges, emotes, replies, subs, highlights, moderation, and overlays; zero network requests).
+- **No FFmpeg Needed for Static Images**: Static image previews (`.png`, `.webp`, `.jpg`, `.jpeg`) render directly via SkiaSharp without invoking FFmpeg. Video previews encode via single-worker FFmpeg (`-j 1` internally).
+
+### Preview-Specific Options
+
+| Option | Default | Description |
+| :--- | :--- | :--- |
+| `-i`, `--input <path>` | *(optional)* | Path to `.json` / `.json.gz` chat file. Omit to render the built-in Sample Chat. |
+| `-o`, `--output <path>` | *(required)* | Output image (`.png`, `.webp`, `.jpg`) or video (`.webm`, `.mp4`, `.mkv`, `.mov`) file path. |
+| `--type <mode>` | `auto` | Preview output type: `auto` (infers image from `.png`/`.webp`/`.jpg`/`.jpeg`, otherwise `video`), `image`, or `video`. *(Do not use `-m`/`--mode`, which is reserved for legacy CLI verb syntax.)* |
+| `--at <position>` | `25%` | Position within the effective output render range (respecting `-b`/`-e`): percentage (`25%`, `62.5%`), exact timestamp (`450s`, `12m30s`, `00:12:30`, `500ms`), or `auto` (scans for an active, visually representative chat moment). |
+| `--duration <duration>` | `5s` | Duration of video preview clips (e.g., `5s`, `3500ms`, `0:05`). Clamped to remaining render length; ignored for static images. |
+| `--raw-alpha` | `false` | For static image previews with transparent settings (`BackgroundColor.Alpha < 255` or alternating background alpha `< 255`), preserves raw alpha pixels instead of compositing the dark alpha preview checkerboard (`#1E1E22` / `#2A2A30`). |
+| `--image-quality <int>` | `95` | Encoding quality (`1`–`100`) for JPEG or WebP static image previews. |
+
+### Machine-Parseable Stdout Metadata (`[PREVIEW]`)
+Whenever `Status` logging is active (unless `--log-level None` is set), `chatpreview` flushes one structured line to `stdout` upon completion:
+```text
+[PREVIEW] type=video start=1500.000 end=1505.000 duration=5.000 percent=25.00 total=6000.000 alpha=true checkerboard=false source=file
+```
+Upstream programs can read `start=` and `end=` to sync VOD preview frames or clips to the exact instant rendered (especially when using `--at auto` or `-b`/`-e` bounds).
+
+---
+
 ## Mode: `ffmpeg`
 
 Manage standalone FFmpeg executables without needing manual installations.
 
 #### `-d` / `--download`
 - **Type**: `bool` (Default: `false`)
-- Downloads an official, portable FFmpeg binary matching your operating system directly into the working directory.
+- Downloads a modern, hardware-capable portable FFmpeg release binary matching your operating system and architecture directly into the working directory (`gyan.dev` essentials on Windows x64, BtbN GPL builds on Windows ARM64 and Linux, `martin-riedl.de` builds on macOS, with automatic fallback).
 
 ```cmd
 ChatRenderCLI.exe ffmpeg -d
@@ -519,10 +579,10 @@ ChatRenderCLI.exe -i chat.json -o chat.webm -w 420 -h 1080 --framerate 60 --back
 ```
 
 #### Why This Is Fast:
-- **Planar `yuva420p` + `-f nut` VFR Pipe**: ChatRenderCLI automatically detects `-pix_fmt yuva420p`, converts frames in C# via `Avx2` `8x2` SIMD, and streams each unique frame once with exact PTS over `-f nut`, cutting pipe bandwidth and eliminating redundant stationary-frame writes.
+- **Planar `yuva420p` + `-f nut` VFR Pipe**: ChatRenderCLI automatically detects `-pix_fmt yuva420p`, converts frames in C# via `Avx2` `8x2` SIMD, and streams each unique frame once with exact PTS over `-f nut` (`-analyzeduration 1 -probesize 4096`), cutting pipe bandwidth and eliminating redundant stationary-frame writes.
 - **Multi-Background Planar YUV Emote Blitting**: Animated emotes are pre-baked into `EmoteSurfaceCache` planes per row background and blitted directly into the YUV canvas on animation ticks without touching BGRA.
-- **Zero Redundant Swscale**: FFmpeg receives native `yuva420p` frames without executing CPU-heavy `swscale` filters on every tick.
-- **Dynamic GOP Scaling**: ChatRenderCLI sets `-g` to `clamp(framerate * 8, 120, 600)` (e.g. `-g 480` at 60 FPS), maintaining fast timeline scrubbing in Wondershare Filmora 15 and DaVinci Resolve without bloating file sizes.
+- **Zero Redundant Swscale & Safe Alpha**: FFmpeg receives native `yuva420p` frames without executing CPU-heavy `swscale` filters on every tick, and `-auto-alt-ref 0` is enforced automatically to keep WebM alpha side-data intact across all deadlines.
+- **Dynamic GOP Scaling & Opt-In `--vfr`**: In default CFR mode, ChatRenderCLI sets `-g` to `clamp(framerate * 8, 120, 600)` (e.g. `-g 480` at 60 FPS) for fast timeline scrubbing in Wondershare Filmora 15, Premiere Pro, and DaVinci Resolve. For direct FFmpeg downstream compositing, passing `--vfr` switches to `-fps_mode passthrough` with `-g 120` and explicit per-segment `duration` directives in `-f concat -c copy`, encoding only unique chat/emote frames.
 - **Width-Aware Tile Columns & Parallel Segments (`-j`)**: Automatically configures `-row-mt 1`, `-cpu-used 8`, and `-tile-columns 0` on narrow `<512px` chat panels while partitioning dense chat bursts across parallel FFmpeg workers (`-j` / `--jobs`) to saturate all CPU cores.
 
 ---
@@ -597,6 +657,26 @@ ChatRenderCLI.exe -i chat.json -o highlight_chat.mp4 -b 00:15:00 -e 00:30:00
 #### Fully Offline Render from Archived JSON
 ```cmd
 ChatRenderCLI.exe -i archived_chat.json.gz -o chat.mp4 --offline
+```
+
+#### Static PNG Preview at Default 25% (Dark Alpha Checkerboard, No FFmpeg Needed)
+```cmd
+ChatRenderCLI.exe chatpreview -i chat.json -o preview.png -w 640 -h 1008 --background-color "#33000000" --font Inter --font-size 24 --outline --collision Overwrite
+```
+
+#### Raw-Alpha PNG Preview at Exact Timestamp (For Compositing Over a VOD Frame)
+```cmd
+ChatRenderCLI.exe chatpreview -i chat.json -o preview_raw.png --at 01:14:22 --raw-alpha -w 640 -h 1008 --background-color "#33000000" --font Inter --font-size 24 --collision Overwrite
+```
+
+#### 5-Second Transparent WebM Preview at Auto-Detected Active Moment
+```cmd
+ChatRenderCLI.exe chatpreview -i chat.json -o preview_5s.webm --at auto --duration 5s -w 640 -h 1008 --framerate 60 --background-color "#33000000" --output-args "-c:v libvpx-vp9 -crf 18 -b:v 0 -pix_fmt yuva420p \"{save_path}\"" --collision Overwrite
+```
+
+#### Theme Preview Without a Chat JSON (Built-In Sample Chat)
+```cmd
+ChatRenderCLI.exe chatpreview -o sample_theme.png -w 480 -h 720 --background-color "#33000000" --font Inter --font-size 20 --highlight-users "my_channel" --collision Overwrite
 ```
 
 ---

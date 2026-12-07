@@ -1,3 +1,4 @@
+using FontAwesome5;
 using HandyControl.Controls;
 using Microsoft.Win32;
 using SkiaSharp;
@@ -8,15 +9,18 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
+using System.Windows.Threading;
 using TwitchDownloaderCore;
 using TwitchDownloaderCore.Chat;
 using TwitchDownloaderCore.Models;
 using TwitchDownloaderCore.Options;
+using TwitchDownloaderCore.Rendering;
 using TwitchDownloaderCore.Rendering.Encoding;
 using TwitchDownloaderCore.TwitchObjects;
 using TwitchDownloaderWPF.Extensions;
@@ -40,6 +44,23 @@ namespace TwitchDownloaderWPF
         public string[] FileNames = [];
         private CancellationTokenSource _cancellationTokenSource;
         private WriteableBitmap _previewBitmap;
+        private CancellationTokenSource _previewCts;
+        private DispatcherTimer _previewDebounceTimer;
+        private DispatcherTimer _previewPlaybackTimer;
+        private readonly Stopwatch _previewPlaybackWatch = new();
+        private PreviewFrameSequence _previewSequence;
+        private SKBitmap _lastBlittedSequenceBitmap;
+        private ChatRoot _cachedPreviewChatRoot;
+        private string _cachedPreviewJsonPath;
+        private string _previewPositionSpec = "25%";
+        private ResolvedPreviewWindow _lastPreviewWindow;
+        private bool _isClipPreviewMode;
+        private bool _isPlayingPreview;
+        private bool _isScrubbingSlider;
+        private bool _isUpdatingPreviewControls;
+        private bool _isLoadingPreview;
+        private int _previewGenerationId;
+        private WindowPreviewInspector _previewInspector;
         private bool _isLoadingSettings;
         private int _pendingPercent = -1;
         private string _pendingStatus;
@@ -278,7 +299,7 @@ namespace TwitchDownloaderWPF
             finally
             {
                 _isLoadingSettings = false;
-                UpdateLivePreview();
+                SchedulePreviewRefresh(immediate: true);
             }
         }
 
@@ -624,12 +645,14 @@ namespace TwitchDownloaderWPF
             comboBadges.Items.Add(new CheckComboBoxItem { Content = Translations.Strings.BadgeMaskTwitchPrime, Tag = ChatBadgeType.PrimeGaming });
             comboBadges.Items.Add(new CheckComboBoxItem { Content = Translations.Strings.BadgeMaskOthers, Tag = ChatBadgeType.Other });
 
+            InitializePreviewTimers();
             HookPreviewEvents();
             LoadSettings();
         }
 
         private void Page_Unloaded(object sender, RoutedEventArgs e)
         {
+            DisposePreviewResources();
             CancelActiveRender();
             SaveSettings();
         }
@@ -915,6 +938,16 @@ namespace TwitchDownloaderWPF
 
             FileNames = textJson.Text.Split("&&", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             UpdateActionButtons(false);
+
+            string primaryFile = FileNames.Length > 0 ? FileNames[0] : null;
+            if (!string.Equals(primaryFile, _cachedPreviewJsonPath, StringComparison.OrdinalIgnoreCase))
+            {
+                _cachedPreviewChatRoot = null;
+                _cachedPreviewJsonPath = null;
+                _previewPositionSpec = "25%";
+                StopPreviewPlayback();
+                SchedulePreviewRefresh();
+            }
         }
 
         private void FfmpegParameter_MouseDown(object sender, MouseButtonEventArgs e)
@@ -949,17 +982,66 @@ namespace TwitchDownloaderWPF
             return null;
         }
 
+        private void InitializePreviewTimers()
+        {
+            _previewDebounceTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(180)
+            };
+            _previewDebounceTimer.Tick += (_, _) =>
+            {
+                _previewDebounceTimer.Stop();
+                _ = RefreshPreviewAsync();
+            };
+
+            _previewPlaybackTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(16)
+            };
+            _previewPlaybackTimer.Tick += PreviewPlaybackTimer_Tick;
+        }
+
+        private void DisposePreviewResources()
+        {
+            try { _previewDebounceTimer?.Stop(); } catch { }
+            try { _previewPlaybackTimer?.Stop(); } catch { }
+            _previewPlaybackWatch.Stop();
+
+            try { _previewCts?.Cancel(); } catch { }
+            try { _previewCts?.Dispose(); } catch { }
+            _previewCts = null;
+
+            _previewSequence?.Dispose();
+            _previewSequence = null;
+            _lastBlittedSequenceBitmap = null;
+
+            if (_previewInspector is not null)
+            {
+                try { _previewInspector.Close(); } catch { }
+                _previewInspector = null;
+            }
+        }
+
         private void HookPreviewEvents()
         {
-            comboFont.SelectionChanged += (_, _) => UpdateLivePreview();
-            comboFontStyle.SelectionChanged += (_, _) => UpdateLivePreview();
-            numFontSize.ValueChanged += (_, _) => UpdateLivePreview();
-            colorFont.SelectedColorChanged += (_, _) => UpdateLivePreview();
-            colorBackground.SelectedColorChanged += (_, _) => UpdateLivePreview();
-            colorAlternateBackground.SelectedColorChanged += (_, _) => UpdateLivePreview();
-            colorHighlightUsers.SelectedColorChanged += (_, _) => UpdateLivePreview();
+            void TriggerRefresh() => SchedulePreviewRefresh();
 
-            RoutedEventHandler checkHandler = (_, _) => UpdateLivePreview();
+            comboFont.SelectionChanged += (_, _) => TriggerRefresh();
+            comboFontStyle.SelectionChanged += (_, _) => TriggerRefresh();
+            comboPredictionMode.SelectionChanged += (_, _) => TriggerRefresh();
+            comboPollMode.SelectionChanged += (_, _) => TriggerRefresh();
+            comboPinnedChatMode.SelectionChanged += (_, _) => TriggerRefresh();
+            comboHypeTrainMode.SelectionChanged += (_, _) => TriggerRefresh();
+            comboModerationMode.SelectionChanged += (_, _) => TriggerRefresh();
+            comboBadges.SelectionChanged += (_, _) => TriggerRefresh();
+
+            numFontSize.ValueChanged += (_, _) => TriggerRefresh();
+            colorFont.SelectedColorChanged += (_, _) => TriggerRefresh();
+            colorBackground.SelectedColorChanged += (_, _) => TriggerRefresh();
+            colorAlternateBackground.SelectedColorChanged += (_, _) => TriggerRefresh();
+            colorHighlightUsers.SelectedColorChanged += (_, _) => TriggerRefresh();
+
+            RoutedEventHandler checkHandler = (_, _) => TriggerRefresh();
             checkOutline.Checked += checkHandler;
             checkOutline.Unchecked += checkHandler;
             checkTimestamp.Checked += checkHandler;
@@ -974,8 +1056,49 @@ namespace TwitchDownloaderWPF
             checkAlternateMessageBackgrounds.Unchecked += checkHandler;
             checkAdjustUsernameVisibility.Checked += checkHandler;
             checkAdjustUsernameVisibility.Unchecked += checkHandler;
+            checkDispersion.Checked += checkHandler;
+            checkDispersion.Unchecked += checkHandler;
+            checkBTTV.Checked += checkHandler;
+            checkBTTV.Unchecked += checkHandler;
+            checkFFZ.Checked += checkHandler;
+            checkFFZ.Unchecked += checkHandler;
+            checkSTV.Checked += checkHandler;
+            checkSTV.Unchecked += checkHandler;
+            checkOffline.Checked += checkHandler;
+            checkOffline.Unchecked += checkHandler;
+            checkGiphyGifs.Checked += checkHandler;
+            checkGiphyGifs.Unchecked += checkHandler;
+            checkModerationNotices.Checked += checkHandler;
+            checkModerationNotices.Unchecked += checkHandler;
+            checkClearAll.Checked += checkHandler;
+            checkClearAll.Unchecked += checkHandler;
+            checkRoomstateNotices.Checked += checkHandler;
+            checkRoomstateNotices.Unchecked += checkHandler;
+            checkReplies.Checked += checkHandler;
+            checkReplies.Unchecked += checkHandler;
+            checkFirstChatter.Checked += checkHandler;
+            checkFirstChatter.Unchecked += checkHandler;
+            checkAnnouncements.Checked += checkHandler;
+            checkAnnouncements.Unchecked += checkHandler;
+            checkRaids.Checked += checkHandler;
+            checkRaids.Unchecked += checkHandler;
+            checkChannelPoints.Checked += checkHandler;
+            checkChannelPoints.Unchecked += checkHandler;
+            checkHypeChat.Checked += checkHandler;
+            checkHypeChat.Unchecked += checkHandler;
+            checkPowerUps.Checked += checkHandler;
+            checkPowerUps.Unchecked += checkHandler;
+            checkSharedChatBadge.Checked += checkHandler;
+            checkSharedChatBadge.Unchecked += checkHandler;
+            RadioEmojiNotoColor.Checked += checkHandler;
+            RadioEmojiTwemoji.Checked += checkHandler;
+            RadioEmojiNone.Checked += checkHandler;
 
-            TextChangedEventHandler textHandler = (_, _) => UpdateLivePreview();
+            TextChangedEventHandler textHandler = (_, _) => TriggerRefresh();
+            textWidth.TextChanged += textHandler;
+            textHeight.TextChanged += textHandler;
+            textUpdateTime.TextChanged += textHandler;
+            textGifMaxHeight.TextChanged += textHandler;
             textEmoteScale.TextChanged += textHandler;
             textBadgeScale.TextChanged += textHandler;
             textEmojiScale.TextChanged += textHandler;
@@ -990,77 +1113,681 @@ namespace TwitchDownloaderWPF
             textAccentIndentScale.TextChanged += textHandler;
             textSidePaddingScale.TextChanged += textHandler;
             textHighlightUsersList.TextChanged += textHandler;
+            textIgnoreUsersList.TextChanged += textHandler;
+            textBannedWordsList.TextChanged += textHandler;
         }
 
-        private void UpdateLivePreview()
+        private void SchedulePreviewRefresh(bool immediate = false)
         {
             if (!IsInitialized || _isLoadingSettings || imgPreview is null)
             {
                 return;
             }
 
+            if (immediate)
+            {
+                _previewDebounceTimer?.Stop();
+                _ = RefreshPreviewAsync();
+                return;
+            }
+
+            if (_previewDebounceTimer is null)
+            {
+                _ = RefreshPreviewAsync();
+                return;
+            }
+
+            _previewDebounceTimer.Stop();
+            _previewDebounceTimer.Start();
+        }
+
+        private ChatRenderOptions BuildPreviewRenderOptions(string outputFile = "")
+        {
+            var bg = colorBackground.SelectedColor ?? System.Windows.Media.Color.FromArgb(255, 17, 17, 17);
+            var altBg = colorAlternateBackground.SelectedColor ?? System.Windows.Media.Color.FromArgb(255, 25, 25, 25);
+            var fg = colorFont.SelectedColor ?? System.Windows.Media.Color.FromRgb(255, 255, 255);
+            var hl = colorHighlightUsers.SelectedColor ?? System.Windows.Media.Color.FromArgb(200, 255, 0, 89);
+
+            double ParseScale(string text, double fallback = 1.0) =>
+                double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double v) && v > 0.05 && v <= 10.0 ? v : fallback;
+
+            int ParseInt(string text, int min, int max, int fallback) =>
+                int.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out int v) ? Math.Clamp(v, min, max) : fallback;
+
+            double ParseDouble(string text, double min, double max, double fallback) =>
+                double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double v) && double.IsFinite(v) ? Math.Clamp(v, min, max) : fallback;
+
+            var options = new ChatRenderOptions
+            {
+                OutputFile = outputFile,
+                InputFile = FileNames.Length > 0 ? FileNames[0] : "",
+                BackgroundColor = new SKColor(bg.R, bg.G, bg.B, bg.A),
+                AlternateBackgroundColor = new SKColor(altBg.R, altBg.G, altBg.B, altBg.A),
+                AlternateMessageBackgrounds = checkAlternateMessageBackgrounds.IsChecked.GetValueOrDefault(),
+                MessageColor = new SKColor(fg.R, fg.G, fg.B),
+                HighlightUserColor = new SKColor(hl.R, hl.G, hl.B, hl.A),
+                HighlightUsersArray = ChatRenderOptions.ParseCsvList(textHighlightUsersList.Text),
+                IgnoreUsersArray = ChatRenderOptions.ParseCsvList(textIgnoreUsersList.Text),
+                BannedWordsArray = ChatRenderOptions.ParseCsvList(textBannedWordsList.Text),
+                ChatWidth = ParseInt(textWidth.Text, 120, 3840, 350),
+                ChatHeight = ParseInt(textHeight.Text, 120, 3840, 600),
+                Font = (comboFont.SelectedItem as string) ?? "Inter Embedded",
+                FontSize = Math.Clamp(numFontSize.Value, 6, 72),
+                MessageFontStyle = ChatRenderOptions.ParseFontStyle(comboFontStyle.SelectedItem as string),
+                UsernameFontStyle = SKFontStyle.Bold,
+                UpdateRate = ParseDouble(textUpdateTime.Text, 0.05, 5.0, 0.2),
+                Framerate = ParseInt(textFramerate.Text, 1, 120, 30),
+                Sharpening = CheckRenderSharpening.IsChecked == true,
+                InputArgs = textFfmpegInput.Text,
+                OutputArgs = textFfmpegOutput.Text,
+                FfmpegPath = File.Exists("ffmpeg.exe") ? Path.GetFullPath("ffmpeg.exe") : "ffmpeg",
+                TempFolder = Settings.Default.TempPath,
+                Outline = checkOutline.IsChecked.GetValueOrDefault(),
+                OutlineSize = 4 * ParseScale(textOutlineScale.Text),
+                Timestamp = checkTimestamp.IsChecked.GetValueOrDefault(),
+                SubMessages = checkSub.IsChecked.GetValueOrDefault(),
+                ChatBadges = checkBadge.IsChecked.GetValueOrDefault(),
+                BttvEmotes = checkBTTV.IsChecked.GetValueOrDefault(),
+                FfzEmotes = checkFFZ.IsChecked.GetValueOrDefault(),
+                StvEmotes = checkSTV.IsChecked.GetValueOrDefault(),
+                GiphyGifs = checkGiphyGifs.IsChecked.GetValueOrDefault(),
+                GifMaxHeightPercent = ParseInt(textGifMaxHeight.Text, 1, 100, 33),
+                ImageCacheMb = ParseInt(textImageCacheMb.Text, 16, 4096, 256),
+                AllowUnlistedEmotes = true,
+                Offline = checkOffline.IsChecked.GetValueOrDefault(),
+                RenderUserAvatars = checkRenderAvatars.IsChecked.GetValueOrDefault(),
+                DisperseCommentOffsets = checkDispersion.IsChecked.GetValueOrDefault(),
+                AdjustUsernameVisibility = checkAdjustUsernameVisibility.IsChecked.GetValueOrDefault(),
+                EmoteScale = ParseScale(textEmoteScale.Text),
+                BadgeScale = ParseScale(textBadgeScale.Text),
+                EmojiScale = ParseScale(textEmojiScale.Text),
+                AvatarScale = ParseScale(textAvatarScale.Text),
+                UsernameFontScale = ParseScale(textUsernameScale.Text),
+                VerticalSpacingScale = ParseScale(textVerticalScale.Text),
+                SidePaddingScale = ParseScale(textSidePaddingScale.Text),
+                SectionHeightScale = ParseScale(textSectionHeightScale.Text),
+                WordSpacingScale = ParseScale(textWordSpaceScale.Text),
+                EmoteSpacingScale = ParseScale(textEmoteSpaceScale.Text),
+                AccentStrokeScale = ParseScale(textAccentStrokeScale.Text),
+                AccentIndentScale = ParseScale(textAccentIndentScale.Text),
+                PredictionMode = ChatRenderOptions.ParseOverlayWidgetSelection(comboPredictionMode.SelectedIndex, OverlayWidgetMode.StickyTop),
+                PollMode = ChatRenderOptions.ParseOverlayWidgetSelection(comboPollMode.SelectedIndex, OverlayWidgetMode.StickyTop),
+                PinnedChatMode = ChatRenderOptions.ParseOverlayWidgetSelection(comboPinnedChatMode.SelectedIndex, OverlayWidgetMode.StickyTop),
+                HypeTrainMode = ChatRenderOptions.ParseOverlayWidgetSelection(comboHypeTrainMode.SelectedIndex, OverlayWidgetMode.ChatScroll),
+                ModerationMode = ChatRenderOptions.ParseModerationSelection(comboModerationMode.SelectedIndex),
+                ShowModerationNotices = checkModerationNotices.IsChecked.GetValueOrDefault(true),
+                EnableClearAll = checkClearAll.IsChecked.GetValueOrDefault(false),
+                ShowRoomstateNotices = checkRoomstateNotices.IsChecked.GetValueOrDefault(true),
+                RenderReplies = checkReplies.IsChecked.GetValueOrDefault(true),
+                HighlightFirstTimeChatter = checkFirstChatter.IsChecked.GetValueOrDefault(true),
+                RenderAnnouncements = checkAnnouncements.IsChecked.GetValueOrDefault(true),
+                RenderRaidNotices = checkRaids.IsChecked.GetValueOrDefault(true),
+                RenderChannelPointRedemptions = checkChannelPoints.IsChecked.GetValueOrDefault(true),
+                RenderHypeChat = checkHypeChat.IsChecked.GetValueOrDefault(true),
+                RenderPowerUps = checkPowerUps.IsChecked.GetValueOrDefault(true),
+                RenderSharedChatBadge = checkSharedChatBadge.IsChecked.GetValueOrDefault(true),
+            };
+
+            if (RadioEmojiNotoColor.IsChecked == true)
+                options.EmojiVendor = EmojiVendor.GoogleNotoColor;
+            else if (RadioEmojiTwemoji.IsChecked == true)
+                options.EmojiVendor = EmojiVendor.TwitterTwemoji;
+            else if (RadioEmojiNone.IsChecked == true)
+                options.EmojiVendor = EmojiVendor.None;
+
+            foreach (var item in comboBadges.SelectedItems)
+            {
+                options.ChatBadgeMask += (int)((CheckComboBoxItem)item).Tag;
+            }
+
+            return options;
+        }
+
+        private async Task<ChatRoot> GetOrLoadPreviewChatRootAsync(CancellationToken cancellationToken)
+        {
+            string primaryPath = FileNames.Length > 0 ? FileNames[0] : null;
+            if (string.IsNullOrWhiteSpace(primaryPath) || !File.Exists(primaryPath))
+            {
+                _cachedPreviewChatRoot = null;
+                _cachedPreviewJsonPath = null;
+                return null;
+            }
+
+            if (_cachedPreviewChatRoot is not null && string.Equals(_cachedPreviewJsonPath, primaryPath, StringComparison.OrdinalIgnoreCase))
+            {
+                return _cachedPreviewChatRoot;
+            }
+
+            SetPreviewLoadingState(true, "Loading JSON...");
+            var loaded = await Task.Run(
+                () => ChatJson.DeserializeAsync(primaryPath, true, false, true, cancellationToken),
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            _cachedPreviewChatRoot = loaded;
+            _cachedPreviewJsonPath = primaryPath;
+            return loaded;
+        }
+
+        private async Task RefreshPreviewAsync(bool autoStartPlayback = false)
+        {
+            if (!IsInitialized || _isLoadingSettings || imgPreview is null)
+            {
+                return;
+            }
+
+            int generationId = Interlocked.Increment(ref _previewGenerationId);
+
+            try { _previewCts?.Cancel(); } catch { }
+            try { _previewCts?.Dispose(); } catch { }
+            _previewCts = new CancellationTokenSource();
+            var ct = _previewCts.Token;
+
+            bool shouldRenderClip = _isClipPreviewMode || autoStartPlayback;
+            StopPreviewPlayback(keepMode: true);
+
             try
             {
-                var bg = colorBackground.SelectedColor ?? System.Windows.Media.Color.FromArgb(255, 17, 17, 17);
-                var altBg = colorAlternateBackground.SelectedColor ?? System.Windows.Media.Color.FromArgb(255, 25, 25, 25);
-                var fg = colorFont.SelectedColor ?? System.Windows.Media.Color.FromRgb(255, 255, 255);
-                var hl = colorHighlightUsers.SelectedColor ?? System.Windows.Media.Color.FromArgb(200, 255, 0, 89);
+                var options = BuildPreviewRenderOptions();
+                var sourceRoot = await GetOrLoadPreviewChatRootAsync(ct);
+                ct.ThrowIfCancellationRequested();
 
-                double ParseScale(string text, double fallback = 1.0) =>
-                    double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double v) && v > 0.05 && v <= 10.0 ? v : fallback;
-
-                var previewOptions = new ChatRenderOptions
+                var request = new ChatPreviewRequest
                 {
-                    BackgroundColor = new SKColor(bg.R, bg.G, bg.B, bg.A),
-                    AlternateBackgroundColor = new SKColor(altBg.R, altBg.G, altBg.B, altBg.A),
-                    AlternateMessageBackgrounds = checkAlternateMessageBackgrounds.IsChecked.GetValueOrDefault(),
-                    MessageColor = new SKColor(fg.R, fg.G, fg.B),
-                    HighlightUserColor = new SKColor(hl.R, hl.G, hl.B, hl.A),
-                    HighlightUsersArray = ChatRenderOptions.ParseCsvList(textHighlightUsersList.Text),
-                    Font = (comboFont.SelectedItem as string) ?? "Inter Embedded",
-                    FontSize = Math.Clamp(numFontSize.Value, 6, 48),
-                    MessageFontStyle = ChatRenderOptions.ParseFontStyle(comboFontStyle.SelectedItem as string),
-                    UsernameFontStyle = SKFontStyle.Bold,
-                    Outline = checkOutline.IsChecked.GetValueOrDefault(),
-                    OutlineSize = 4 * ParseScale(textOutlineScale.Text),
-                    Timestamp = checkTimestamp.IsChecked.GetValueOrDefault(),
-                    SubMessages = checkSub.IsChecked.GetValueOrDefault(),
-                    ChatBadges = checkBadge.IsChecked.GetValueOrDefault(),
-                    RenderUserAvatars = checkRenderAvatars.IsChecked.GetValueOrDefault(),
-                    AdjustUsernameVisibility = checkAdjustUsernameVisibility.IsChecked.GetValueOrDefault(),
-                    EmoteScale = ParseScale(textEmoteScale.Text),
-                    BadgeScale = ParseScale(textBadgeScale.Text),
-                    EmojiScale = ParseScale(textEmojiScale.Text),
-                    AvatarScale = ParseScale(textAvatarScale.Text),
-                    UsernameFontScale = ParseScale(textUsernameScale.Text),
-                    VerticalSpacingScale = ParseScale(textVerticalScale.Text),
-                    SidePaddingScale = ParseScale(textSidePaddingScale.Text),
-                    SectionHeightScale = ParseScale(textSectionHeightScale.Text),
-                    WordSpacingScale = ParseScale(textWordSpaceScale.Text),
-                    EmoteSpacingScale = ParseScale(textEmoteSpaceScale.Text),
-                    AccentStrokeScale = ParseScale(textAccentStrokeScale.Text),
-                    AccentIndentScale = ParseScale(textAccentIndentScale.Text),
+                    OutputType = shouldRenderClip ? PreviewOutputType.Video : PreviewOutputType.Image,
+                    Position = _previewPositionSpec,
+                    DurationSeconds = 5.0,
+                    CompositeAlphaCheckerboard = true,
+                    RawAlpha = false
                 };
 
-                const int previewWidth = 240;
-                const int previewHeight = 185;
-                using var skBitmap = ChatRenderer.RenderPreviewBitmap(previewOptions, previewWidth, previewHeight);
-
-                if (_previewBitmap is null || _previewBitmap.PixelWidth != previewWidth || _previewBitmap.PixelHeight != previewHeight)
+                if (shouldRenderClip)
                 {
-                    _previewBitmap = new WriteableBitmap(previewWidth, previewHeight, 96, 96, PixelFormats.Bgra32, null);
-                    imgPreview.Source = _previewBitmap;
+                    SetPreviewLoadingState(true, "Rendering 5s clip...");
+                    var sequence = await ChatPreviewRenderer.RenderSequenceAsync(
+                        sourceRoot,
+                        options,
+                        request,
+                        maxPlaybackFps: 24,
+                        onFrameProgress: null,
+                        progress: null,
+                        cancellationToken: ct);
+
+                    if (generationId != _previewGenerationId || ct.IsCancellationRequested)
+                    {
+                        sequence.Dispose();
+                        return;
+                    }
+
+                    _previewSequence?.Dispose();
+                    _previewSequence = sequence;
+                    _lastBlittedSequenceBitmap = null;
+                    _lastPreviewWindow = sequence.Window;
+
+                    if (sequence.KeyFrames.Count > 0)
+                    {
+                        BlitSkBitmapToPreview(sequence.KeyFrames[0].Bitmap);
+                    }
+
+                    SyncPreviewReadout(sequence.Window);
+                    SetPreviewLoadingState(false);
+
+                    if (autoStartPlayback || _isClipPreviewMode)
+                    {
+                        StartPreviewPlayback();
+                    }
+                }
+                else
+                {
+                    SetPreviewLoadingState(true, "Rendering...");
+                    var (bitmap, window) = await ChatPreviewRenderer.RenderStaticImageAsync(
+                        sourceRoot,
+                        options,
+                        request,
+                        progress: null,
+                        cancellationToken: ct);
+
+                    using (bitmap)
+                    {
+                        if (generationId != _previewGenerationId || ct.IsCancellationRequested)
+                        {
+                            return;
+                        }
+
+                        _previewSequence?.Dispose();
+                        _previewSequence = null;
+                        _lastBlittedSequenceBitmap = null;
+                        _lastPreviewWindow = window;
+
+                        BlitSkBitmapToPreview(bitmap);
+                        SyncPreviewReadout(window);
+                    }
+
+                    SetPreviewLoadingState(false);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected when superseded by a newer scrub or setting edit
+            }
+            catch (Exception ex)
+            {
+                if (generationId == _previewGenerationId)
+                {
+                    SetPreviewLoadingState(false);
+                    AppendLog("Preview warning: " + ex.Message);
+                }
+            }
+        }
+
+        private void BlitSkBitmapToPreview(SKBitmap skBitmap)
+        {
+            if (skBitmap is null)
+            {
+                return;
+            }
+
+            int width = skBitmap.Width;
+            int height = skBitmap.Height;
+            if (width <= 0 || height <= 0)
+            {
+                return;
+            }
+
+            if (_previewBitmap is null || _previewBitmap.PixelWidth != width || _previewBitmap.PixelHeight != height)
+            {
+                _previewBitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Pbgra32, null);
+                imgPreview.Source = _previewBitmap;
+                _previewInspector?.SetBitmapSource(_previewBitmap, width, height);
+            }
+
+            _previewBitmap.WritePixels(
+                new Int32Rect(0, 0, width, height),
+                skBitmap.GetPixels(),
+                width * height * 4,
+                width * 4);
+        }
+
+        private void SyncPreviewReadout(ResolvedPreviewWindow window)
+        {
+            _isUpdatingPreviewControls = true;
+            try
+            {
+                string sourceLabel = window.IsDummySource ? "Sample Chat" : "VOD Chat";
+                txtPreviewSource.Text = sourceLabel;
+
+                string formattedTime = FormatPreviewTime(window.PreviewStartSeconds);
+                string timeReadout = $"{window.ResolvedPercent:0.#}% • {formattedTime}";
+                txtPreviewTime.Text = timeReadout;
+
+                if (!_isScrubbingSlider)
+                {
+                    sliderPreviewPos.Value = Math.Clamp(window.ResolvedPercent, 0, 100);
                 }
 
-                _previewBitmap.WritePixels(
-                    new Int32Rect(0, 0, previewWidth, previewHeight),
-                    skBitmap.GetPixels(),
-                    previewWidth * previewHeight * 4,
-                    previewWidth * 4);
+                if (!textPreviewJump.IsKeyboardFocused)
+                {
+                    textPreviewJump.Text = window.ResolvedFromKind == PreviewPositionKind.Percentage
+                        ? FormattableString.Invariant($"{window.ResolvedPercent:0.#}%")
+                        : formattedTime;
+                }
+
+                _previewInspector?.UpdateStatus(sourceLabel, timeReadout, _isPlayingPreview, _isLoadingPreview);
             }
-            catch
+            finally
             {
-                // Ignore transient parse states while user is typing
+                _isUpdatingPreviewControls = false;
+            }
+        }
+
+        private void SetPreviewLoadingState(bool isLoading, string message = "Rendering...")
+        {
+            _isLoadingPreview = isLoading;
+            borderPreviewLoading.Visibility = isLoading ? Visibility.Visible : Visibility.Collapsed;
+            txtPreviewLoading.Text = message;
+
+            string srcLabel = _lastPreviewWindow?.IsDummySource == false ? "VOD Chat" : "Sample Chat";
+            string timeLabel = txtPreviewTime.Text;
+            _previewInspector?.UpdateStatus(srcLabel, timeLabel, _isPlayingPreview, isLoading, message);
+        }
+
+        private void StartPreviewPlayback()
+        {
+            if (_previewSequence is null || _previewSequence.KeyFrames.Count == 0)
+            {
+                return;
+            }
+
+            _isPlayingPreview = true;
+            _lastBlittedSequenceBitmap = null;
+            _previewPlaybackWatch.Restart();
+            _previewPlaybackTimer?.Start();
+            UpdatePlayPauseVisuals();
+        }
+
+        private void StopPreviewPlayback(bool keepMode = true)
+        {
+            _isPlayingPreview = false;
+            _previewPlaybackTimer?.Stop();
+            _previewPlaybackWatch.Stop();
+            progressPreviewClip.Visibility = Visibility.Collapsed;
+            progressPreviewClip.Value = 0;
+            _previewInspector?.UpdateClipProgress(false, 0);
+            if (!keepMode)
+            {
+                SetPreviewModeButtons(isClipMode: false);
+            }
+            UpdatePlayPauseVisuals();
+        }
+
+        private void UpdatePlayPauseVisuals()
+        {
+            iconPreviewPlayPause.Icon = _isPlayingPreview ? EFontAwesomeIcon.Solid_Pause : EFontAwesomeIcon.Solid_Play;
+            txtPreviewPlayPause.Text = _isPlayingPreview ? "Pause" : "Play";
+
+            string srcLabel = _lastPreviewWindow?.IsDummySource == false ? "VOD Chat" : "Sample Chat";
+            _previewInspector?.UpdateStatus(srcLabel, txtPreviewTime.Text, _isPlayingPreview, _isLoadingPreview);
+        }
+
+        private void SetPreviewModeButtons(bool isClipMode)
+        {
+            _isClipPreviewMode = isClipMode;
+            btnPreviewStatic.IsChecked = !isClipMode;
+            btnPreviewClip.IsChecked = isClipMode;
+        }
+
+        private void PreviewPlaybackTimer_Tick(object sender, EventArgs e)
+        {
+            if (!_isPlayingPreview || _previewSequence is null || _previewSequence.Disposed)
+            {
+                return;
+            }
+
+            double elapsed = _previewPlaybackWatch.Elapsed.TotalSeconds;
+            double totalDur = _previewSequence.TotalDurationSeconds;
+            double pct = totalDur > 0 ? ((elapsed % totalDur) / totalDur) * 100.0 : 0;
+
+            progressPreviewClip.Visibility = Visibility.Visible;
+            progressPreviewClip.Value = Math.Clamp(pct, 0, 100);
+            _previewInspector?.UpdateClipProgress(true, pct);
+
+            var bmp = _previewSequence.GetBitmapForElapsedSeconds(elapsed, out _);
+            if (bmp is not null && !ReferenceEquals(bmp, _lastBlittedSequenceBitmap))
+            {
+                _lastBlittedSequenceBitmap = bmp;
+                BlitSkBitmapToPreview(bmp);
+            }
+        }
+
+        private static string FormatPreviewTime(double totalSeconds)
+        {
+            if (!double.IsFinite(totalSeconds) || totalSeconds < 0)
+            {
+                totalSeconds = 0;
+            }
+
+            var ts = TimeSpan.FromSeconds(totalSeconds);
+            int totalHours = (int)ts.TotalHours;
+            return $"{totalHours:00}:{ts.Minutes:00}:{ts.Seconds:00}";
+        }
+
+        private void SliderPreviewPos_DragStarted(object sender, DragStartedEventArgs e)
+        {
+            _isScrubbingSlider = true;
+            StopPreviewPlayback(keepMode: true);
+        }
+
+        private void SliderPreviewPos_DragCompleted(object sender, DragCompletedEventArgs e)
+        {
+            _isScrubbingSlider = false;
+            _previewPositionSpec = FormattableString.Invariant($"{sliderPreviewPos.Value:0.#}%");
+            SchedulePreviewRefresh(immediate: true);
+        }
+
+        private void SliderPreviewPos_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (!IsInitialized || _isUpdatingPreviewControls)
+            {
+                return;
+            }
+
+            double pct = Math.Clamp(e.NewValue, 0, 100);
+            if (_lastPreviewWindow is not null && _lastPreviewWindow.TotalRenderDurationSeconds > 0)
+            {
+                double estSeconds = _lastPreviewWindow.EffectiveRenderStartSeconds + (pct / 100.0) * _lastPreviewWindow.TotalRenderDurationSeconds;
+                txtPreviewTime.Text = $"{pct:0.#}% • {FormatPreviewTime(estSeconds)}";
+            }
+            else
+            {
+                txtPreviewTime.Text = $"{pct:0.#}%";
+            }
+
+            if (!_isScrubbingSlider)
+            {
+                _previewPositionSpec = FormattableString.Invariant($"{pct:0.#}%");
+                SchedulePreviewRefresh();
+            }
+        }
+
+        private void TextPreviewJump_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                ApplyJumpText();
+                e.Handled = true;
+            }
+        }
+
+        private void TextPreviewJump_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (!_isUpdatingPreviewControls)
+            {
+                ApplyJumpText();
+            }
+        }
+
+        private void ApplyJumpText()
+        {
+            string raw = textPreviewJump.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return;
+            }
+
+            if (PreviewPositionSpec.TryParse(raw, out _))
+            {
+                if (!string.Equals(_previewPositionSpec, raw, StringComparison.OrdinalIgnoreCase))
+                {
+                    _previewPositionSpec = raw;
+                    SchedulePreviewRefresh(immediate: true);
+                }
+            }
+            else if (_lastPreviewWindow is not null)
+            {
+                // Revert invalid input back to the last valid position
+                SyncPreviewReadout(_lastPreviewWindow);
+            }
+        }
+
+        private void BtnPreviewAuto_Click(object sender, RoutedEventArgs e)
+        {
+            _previewPositionSpec = "auto";
+            SchedulePreviewRefresh(immediate: true);
+        }
+
+        private void BtnPreviewStatic_Click(object sender, RoutedEventArgs e)
+        {
+            SetPreviewModeButtons(isClipMode: false);
+            StopPreviewPlayback(keepMode: true);
+            SchedulePreviewRefresh(immediate: true);
+        }
+
+        private void BtnPreviewClip_Click(object sender, RoutedEventArgs e)
+        {
+            SetPreviewModeButtons(isClipMode: true);
+            _ = RefreshPreviewAsync(autoStartPlayback: true);
+        }
+
+        private void BtnPreviewPlayPause_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isPlayingPreview)
+            {
+                StopPreviewPlayback(keepMode: true);
+                return;
+            }
+
+            if (!_isClipPreviewMode || _previewSequence is null || _previewSequence.Disposed)
+            {
+                SetPreviewModeButtons(isClipMode: true);
+                _ = RefreshPreviewAsync(autoStartPlayback: true);
+            }
+            else
+            {
+                StartPreviewPlayback();
+            }
+        }
+
+        private void BtnPreviewPopOut_Click(object sender, RoutedEventArgs e)
+        {
+            if (_previewInspector is not null)
+            {
+                _previewInspector.Activate();
+                return;
+            }
+
+            _previewInspector = new WindowPreviewInspector
+            {
+                Owner = Application.Current.MainWindow,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+
+            _previewInspector.PlayPauseRequested += (_, _) => BtnPreviewPlayPause_Click(this, new RoutedEventArgs());
+            _previewInspector.AutoJumpRequested += (_, _) => BtnPreviewAuto_Click(this, new RoutedEventArgs());
+            _previewInspector.SaveImageRequested += (_, _) => BtnSavePreviewImage_Click(this, new RoutedEventArgs());
+            _previewInspector.SaveVideoRequested += (_, _) => BtnSavePreviewVideo_Click(this, new RoutedEventArgs());
+            _previewInspector.Closed += (_, _) => _previewInspector = null;
+
+            if (_previewBitmap is not null)
+            {
+                _previewInspector.SetBitmapSource(_previewBitmap, _previewBitmap.PixelWidth, _previewBitmap.PixelHeight);
+            }
+            string srcLabel = _lastPreviewWindow?.IsDummySource == false ? "VOD Chat" : "Sample Chat";
+            _previewInspector.UpdateStatus(srcLabel, txtPreviewTime.Text, _isPlayingPreview, _isLoadingPreview);
+            _previewInspector.Show();
+        }
+
+        private async void BtnSavePreviewImage_Click(object sender, RoutedEventArgs e)
+        {
+            string baseName = FileNames.Length > 0 && File.Exists(FileNames[0])
+                ? Path.GetFileNameWithoutExtension(FileNames[0].Replace(".gz", ""))
+                : "sample_chat";
+
+            var saveDialog = new SaveFileDialog
+            {
+                Filter = "PNG Image (*.png)|*.png|WebP Image (*.webp)|*.webp|JPEG Image (*.jpg)|*.jpg",
+                FileName = $"{baseName}_preview.png"
+            };
+
+            if (saveDialog.ShowDialog() != true)
+            {
+                return;
+            }
+
+            try
+            {
+                SetPreviewLoadingState(true, "Saving image...");
+                var options = BuildPreviewRenderOptions(saveDialog.FileName);
+                var sourceRoot = await GetOrLoadPreviewChatRootAsync(CancellationToken.None);
+                var request = new ChatPreviewRequest
+                {
+                    OutputType = PreviewOutputType.Image,
+                    Position = _previewPositionSpec,
+                    CompositeAlphaCheckerboard = true,
+                    RawAlpha = false
+                };
+
+                var window = await ChatPreviewRenderer.SaveStaticImageAsync(
+                    sourceRoot,
+                    options,
+                    request,
+                    saveDialog.FileName,
+                    progress: null,
+                    cancellationToken: CancellationToken.None);
+
+                AppendLog($"Saved preview image at {FormatPreviewTime(window.PreviewStartSeconds)} ({window.ResolvedPercent:0.#}%) -> {Path.GetFileName(saveDialog.FileName)}");
+            }
+            catch (Exception ex)
+            {
+                AppendLog(Translations.Strings.ErrorLog + "Failed to save preview image: " + ex.Message);
+            }
+            finally
+            {
+                SetPreviewLoadingState(false);
+            }
+        }
+
+        private async void BtnSavePreviewVideo_Click(object sender, RoutedEventArgs e)
+        {
+            string fileFormat = comboFormat.SelectedItem?.ToString() ?? "MP4";
+            string ext = fileFormat.ToLowerInvariant();
+            string baseName = FileNames.Length > 0 && File.Exists(FileNames[0])
+                ? Path.GetFileNameWithoutExtension(FileNames[0].Replace(".gz", ""))
+                : "sample_chat";
+
+            var saveDialog = new SaveFileDialog
+            {
+                Filter = $"{fileFormat} Files (*.{ext})|*.{ext}|All Files (*.*)|*.*",
+                FileName = $"{baseName}_preview_5s.{ext}"
+            };
+
+            if (saveDialog.ShowDialog() != true)
+            {
+                return;
+            }
+
+            try
+            {
+                SetPreviewLoadingState(true, "Encoding 5s video...");
+                SetStatus("Encoding 5s preview...");
+                var options = BuildPreviewRenderOptions(saveDialog.FileName);
+                var sourceRoot = await GetOrLoadPreviewChatRootAsync(CancellationToken.None);
+                var request = new ChatPreviewRequest
+                {
+                    OutputType = PreviewOutputType.Video,
+                    Position = _previewPositionSpec,
+                    DurationSeconds = 5.0
+                };
+
+                var previewProgress = new WpfTaskProgress(
+                    (LogLevel)Settings.Default.LogLevels,
+                    SetPercent,
+                    SetStatus,
+                    AppendLog,
+                    s => { lock (ffmpegLog) ffmpegLog.Add(s); });
+
+                var window = await ChatPreviewRenderer.RenderVideoClipAsync(
+                    sourceRoot,
+                    options,
+                    request,
+                    previewProgress,
+                    CancellationToken.None);
+
+                SetStatus(Translations.Strings.StatusDone);
+                AppendLog($"Saved 5s preview video ({FormatPreviewTime(window.PreviewStartSeconds)} -> {FormatPreviewTime(window.PreviewEndSeconds)}) -> {Path.GetFileName(saveDialog.FileName)}");
+            }
+            catch (Exception ex)
+            {
+                SetStatus(Translations.Strings.StatusError);
+                AppendLog(Translations.Strings.ErrorLog + "Failed to save preview video: " + ex.Message);
+                if (Settings.Default.VerboseErrors)
+                {
+                    MessageBox.Show(Application.Current.MainWindow!, ex.ToString(), Translations.Strings.VerboseErrorOutput, MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+            finally
+            {
+                SetPercent(0);
+                SetPreviewLoadingState(false);
             }
         }
     }

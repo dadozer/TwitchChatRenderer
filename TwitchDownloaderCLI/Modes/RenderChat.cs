@@ -1,4 +1,5 @@
 using SkiaSharp;
+using System.Text;
 using TwitchDownloaderCLI.Modes.Arguments;
 using TwitchDownloaderCLI.Tools;
 using TwitchDownloaderCore;
@@ -6,6 +7,7 @@ using TwitchDownloaderCore.Chat;
 using TwitchDownloaderCore.Interfaces;
 using TwitchDownloaderCore.Models;
 using TwitchDownloaderCore.Options;
+using TwitchDownloaderCore.Rendering;
 using TwitchDownloaderCore.TwitchObjects;
 
 namespace TwitchDownloaderCLI.Modes
@@ -14,23 +16,55 @@ namespace TwitchDownloaderCLI.Modes
     {
         internal static void Render(ChatRenderArgs inputOptions)
         {
-            using var progress = new CliTaskProgress(inputOptions.LogLevel);
-
-            FfmpegHandler.DetectFfmpeg(inputOptions.FfmpegPath, progress);
-
-            var collisionHandler = new FileCollisionHandler(inputOptions, progress);
-            var renderOptions = GetRenderOptions(inputOptions, collisionHandler, progress);
+            var progressFormat = CliTaskProgress.ParseProgressFormat(inputOptions.ProgressFormat);
+            using var progress = new CliTaskProgress(inputOptions.LogLevel, progressFormat);
 
             using var cts = new CancellationTokenSource();
+            using var executionController = inputOptions.IpcControl
+                ? new RenderExecutionController(
+                    progress.WriteControlLine,
+                    onCancelRequested: () => { try { cts.Cancel(); } catch { } })
+                : null;
+
+            if (executionController is not null)
+            {
+                executionController.EmitReady();
+                var stdinReader = new StreamReader(
+                    Console.OpenStandardInput(),
+                    new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+                    detectEncodingFromByteOrderMarks: true,
+                    bufferSize: 1024,
+                    leaveOpen: true);
+                executionController.StartCommandReaderThread(stdinReader);
+            }
+
             ConsoleCancelEventHandler cancelHandler = (_, e) =>
             {
                 e.Cancel = true;
-                try { cts.Cancel(); } catch { }
+                if (executionController is not null)
+                {
+                    executionController.RequestCancel();
+                }
+                else
+                {
+                    try { cts.Cancel(); } catch { }
+                }
             };
             Console.CancelKeyPress += cancelHandler;
 
             try
             {
+                if (executionController is not null)
+                {
+                    executionController.WaitIfPausedAtSafeBoundaryAsync("initializing", cts.Token).GetAwaiter().GetResult();
+                }
+
+                FfmpegHandler.DetectFfmpeg(inputOptions.FfmpegPath, progress);
+
+                var collisionHandler = new FileCollisionHandler(inputOptions, progress);
+                var renderOptions = BuildRenderOptions(inputOptions, collisionHandler, progress);
+                renderOptions.ExecutionController = executionController;
+
                 using var chatRenderer = new ChatRenderer(renderOptions, progress);
                 chatRenderer.ParseJsonAsync(cts.Token).GetAwaiter().GetResult();
                 chatRenderer.RenderVideoAsync(cts.Token).GetAwaiter().GetResult();
@@ -38,6 +72,7 @@ namespace TwitchDownloaderCLI.Modes
             catch (OperationCanceledException) when (cts.IsCancellationRequested)
             {
                 progress.LogInfo("Render canceled by user.");
+                Environment.ExitCode = 130;
             }
             finally
             {
@@ -45,7 +80,11 @@ namespace TwitchDownloaderCLI.Modes
             }
         }
 
-        private static ChatRenderOptions GetRenderOptions(ChatRenderArgs inputOptions, FileCollisionHandler collisionHandler, ITaskLogger logger)
+        internal static ChatRenderOptions BuildRenderOptions(
+            ChatRenderBaseArgs inputOptions,
+            FileCollisionHandler collisionHandler,
+            ITaskLogger logger,
+            bool enforceEvenDimensions = true)
         {
             ChatRenderOptions renderOptions = new()
             {
@@ -75,6 +114,7 @@ namespace TwitchDownloaderCLI.Modes
                 UsernameFontStyle = ChatRenderOptions.ParseFontStyle(inputOptions.UsernameFontStyle, "username font style", throwOnInvalid: true),
                 UpdateRate = inputOptions.UpdateRate,
                 Framerate = inputOptions.Framerate,
+                VariableFramerate = inputOptions.VariableFramerate,
                 GenerateMask = inputOptions.GenerateMask,
                 Sharpening = inputOptions.Sharpening,
                 InputArgs = inputOptions.InputArgs,
@@ -131,7 +171,7 @@ namespace TwitchDownloaderCLI.Modes
                 logger.LogWarning("Generate mask option has been selected with an opaque background. You most likely want to set a transparent background with --background-color \"#00000000\"");
             }
 
-            if (renderOptions.EnsureEvenDimensions())
+            if (enforceEvenDimensions && renderOptions.EnsureEvenDimensions())
             {
                 logger.LogWarning("Width and Height MUST be even, rounding up to the nearest even number to prevent errors");
             }

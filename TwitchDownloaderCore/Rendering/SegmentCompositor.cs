@@ -112,8 +112,6 @@ namespace TwitchDownloaderCore.Rendering
         private readonly MessageSectionRenderer _sectionRenderer;
         private readonly StickyOverlayRenderer _stickyRenderer;
         private readonly ITaskProgress _progress;
-        private readonly object _progressLock = new();
-        private long _lastProgressReportMs = -1000;
 
         public SegmentCompositor(
             ChatRenderOptions options,
@@ -138,9 +136,7 @@ namespace TwitchDownloaderCore.Rendering
             int totalWorkers,
             int startTick,
             int endTick,
-            int totalRenderTicks,
-            ref long completedTicks,
-            Stopwatch stopwatch,
+            RenderProgressTracker progressTracker,
             FfmpegProcess ffmpegProcess,
             EncodingPlan mainPlan,
             FfmpegProcess? maskProcess,
@@ -149,7 +145,9 @@ namespace TwitchDownloaderCore.Rendering
             var ffmpegStream = ffmpegProcess.StandardInput.BaseStream;
             var maskStream = maskProcess?.StandardInput.BaseStream;
 
-            DriveInfo? outputDrive = DriveHelper.GetOutputDrive(ffmpegProcess.SavePath);
+            DriveInfo? outputDrive = _options.SkipDriveWaiting
+                ? null
+                : DriveHelper.GetOutputDrive(ffmpegProcess.SavePath);
 
             var pipeFormat = mainPlan.PipeFormat;
             var segmentTickCount = Math.Max(0, endTick - startTick);
@@ -179,7 +177,6 @@ namespace TwitchDownloaderCore.Rendering
             var firstNewestIdx = messages.Count == 0
                 ? -1
                 : GetNewestMessageIndex(-1, firstSegmentTimeSeconds);
-            var initialOldIdx = firstNewestIdx > 100 ? firstNewestIdx - 100 : -1;
 
             using var workerState = new RenderWorkerState
             {
@@ -188,19 +185,10 @@ namespace TwitchDownloaderCore.Rendering
                 MaxCommentIndex = maxCommentIdx,
                 SectionImageCache = _assets.SectionImageCache,
                 StickyTracker = stickyTracker,
-                ConsumedCommentIndex = initialOldIdx,
+                ConsumedCommentIndex = firstNewestIdx,
                 InitialTargetIndex = firstNewestIdx,
-                ProducerNextIndex = initialOldIdx + 1
+                ProducerNextIndex = firstNewestIdx + 1
             };
-
-            if (maxCommentIdx >= workerState.ProducerNextIndex)
-            {
-                workerState.LookaheadCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                var producerToken = workerState.LookaheadCts.Token;
-                workerState.LookaheadTask = Task.Run(
-                    () => RunLookaheadProducerLoop(workerState, producerToken),
-                    CancellationToken.None);
-            }
 
             var frameChannel = Channel.CreateBounded<QueuedFrame>(new BoundedChannelOptions(32)
             {
@@ -208,6 +196,51 @@ namespace TwitchDownloaderCore.Rendering
                 SingleWriter = true,
                 FullMode = BoundedChannelFullMode.Wait
             });
+
+            using var segmentCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var segmentToken = segmentCts.Token;
+            Exception? pipeFailure = null;
+            int inputClosed = 0;
+
+            void SignalPipeOrProcessFailure(Exception? ex)
+            {
+                if (ex is not null and not OperationCanceledException)
+                {
+                    Interlocked.CompareExchange(ref pipeFailure, ex, null);
+                }
+
+                frameChannel.Writer.TryComplete(ex);
+                try { segmentCts.Cancel(); } catch { /* ignore */ }
+            }
+
+            void OnUnexpectedFfmpegExit(object? sender, EventArgs e)
+            {
+                if (Volatile.Read(ref inputClosed) == 0)
+                {
+                    SignalPipeOrProcessFailure(null);
+                }
+            }
+
+            try
+            {
+                ffmpegProcess.EnableRaisingEvents = true;
+                ffmpegProcess.Exited += OnUnexpectedFfmpegExit;
+                if (ffmpegProcess.HasExited)
+                {
+                    OnUnexpectedFfmpegExit(ffmpegProcess, EventArgs.Empty);
+                }
+
+                if (maskProcess is not null)
+                {
+                    maskProcess.EnableRaisingEvents = true;
+                    maskProcess.Exited += OnUnexpectedFfmpegExit;
+                    if (maskProcess.HasExited)
+                    {
+                        OnUnexpectedFfmpegExit(maskProcess, EventArgs.Empty);
+                    }
+                }
+            }
+            catch { /* ignore if process already disposed */ }
 
             using var cancelReg = cancellationToken.Register(() =>
             {
@@ -224,7 +257,20 @@ namespace TwitchDownloaderCore.Rendering
                 segmentTickCount,
                 outputDrive,
                 _progress,
-                cancellationToken);
+                segmentToken,
+                SignalPipeOrProcessFailure,
+                writtenTicks => progressTracker.ReportPipeWrittenTicks(workerId, writtenTicks));
+
+            if (maxCommentIdx >= workerState.ProducerNextIndex)
+            {
+                workerState.LookaheadCts = CancellationTokenSource.CreateLinkedTokenSource(segmentToken);
+                var producerToken = workerState.LookaheadCts.Token;
+                workerState.LookaheadTask = Task.Factory.StartNew(
+                    () => RunLookaheadProducerLoop(workerState, producerToken),
+                    CancellationToken.None,
+                    TaskCreationOptions.LongRunning,
+                    TaskScheduler.Default);
+            }
 
             UpdateFrame? latestUpdate = null;
             QueuedFrame? pendingFrame = null;
@@ -237,11 +283,14 @@ namespace TwitchDownloaderCore.Rendering
             long cachedUpdateYuvVersion = -1;
             long cachedAnimBaseUpdateVersion = -1;
 
+            var executionController = _options.ExecutionController;
+
             try
             {
                 for (int currentTick = startTick; currentTick < endTick; currentTick++)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    executionController?.WaitIfPaused(segmentToken, countAsRenderWorker: true);
+                    segmentToken.ThrowIfCancellationRequested();
 
                     if (latestUpdate is null || currentTick % _options.UpdateFrame == 0)
                     {
@@ -258,7 +307,8 @@ namespace TwitchDownloaderCore.Rendering
                     {
                         if (pendingFrame is not null)
                         {
-                            FfmpegEncodeCoordinator.EnqueueFrameSync(frameChannel.Writer, pendingFrame, cancellationToken);
+                            FfmpegEncodeCoordinator.EnqueueFrameSync(frameChannel.Writer, pendingFrame, segmentToken);
+                            pendingFrame = null;
                         }
 
                         var frameSpan = frame.GetPixelSpan();
@@ -407,78 +457,113 @@ namespace TwitchDownloaderCore.Rendering
                             Version = version
                         };
                     }
-
-                    long doneTicks = Interlocked.Increment(ref completedTicks);
-                    if (doneTicks % (totalWorkers > 1 ? 12 : 3) == 0 && totalRenderTicks > 0)
-                    {
-                        long elapsedMs = stopwatch.ElapsedMilliseconds;
-                        long prevReportMs = Volatile.Read(ref _lastProgressReportMs);
-                        if (elapsedMs - prevReportMs >= 100 || doneTicks >= totalRenderTicks)
-                        {
-                            Interlocked.Exchange(ref _lastProgressReportMs, elapsedMs);
-                            var percent = doneTicks / (double)totalRenderTicks * 100;
-                            if (percent > 0)
-                            {
-                                var elapsedSeconds = elapsedMs / 1000.0;
-                                var secondsLeft = unchecked((int)(100 / percent * elapsedSeconds - elapsedSeconds));
-                                lock (_progressLock)
-                                {
-                                    _progress.ReportProgress(
-                                        (int)Math.Round(percent),
-                                        TimeSpan.FromSeconds((long)elapsedSeconds),
-                                        TimeSpan.FromSeconds(Math.Max(0, secondsLeft)));
-                                }
-                            }
-                        }
-                    }
                 }
 
                 if (pendingFrame is not null)
                 {
-                    FfmpegEncodeCoordinator.EnqueueFrameSync(frameChannel.Writer, pendingFrame, cancellationToken);
+                    FfmpegEncodeCoordinator.EnqueueFrameSync(frameChannel.Writer, pendingFrame, segmentToken);
                     pendingFrame = null;
                 }
 
                 frameChannel.Writer.Complete();
                 pipeWriterTask.GetAwaiter().GetResult();
 
+                Volatile.Write(ref inputClosed, 1);
                 ffmpegStream.Dispose();
                 maskStream?.Dispose();
 
-                FfmpegEncodeCoordinator.WaitForExit(ffmpegProcess, cancellationToken);
+                FfmpegEncodeCoordinator.WaitForExit(ffmpegProcess, cancellationToken, executionController);
                 if (maskProcess is not null)
                 {
-                    FfmpegEncodeCoordinator.WaitForExit(maskProcess, cancellationToken);
+                    FfmpegEncodeCoordinator.WaitForExit(maskProcess, cancellationToken, executionController);
                 }
 
                 if (ffmpegProcess.HasExited && ffmpegProcess.ExitCode != 0)
                 {
-                    throw new InvalidOperationException($"FFmpeg process for segment {workerId} exited with code {ffmpegProcess.ExitCode}.");
+                    string errorMessage = FfmpegEncodeCoordinator.FormatProcessFailureMessage($"FFmpeg process for segment {workerId}", ffmpegProcess);
+                    _progress.LogError(errorMessage);
+                    throw new InvalidOperationException(errorMessage);
                 }
                 if (maskProcess is not null && maskProcess.HasExited && maskProcess.ExitCode != 0)
                 {
-                    throw new InvalidOperationException($"FFmpeg mask process for segment {workerId} exited with code {maskProcess.ExitCode}.");
+                    string errorMessage = FfmpegEncodeCoordinator.FormatProcessFailureMessage($"FFmpeg mask process for segment {workerId}", maskProcess);
+                    _progress.LogError(errorMessage);
+                    throw new InvalidOperationException(errorMessage);
                 }
+
+                progressTracker.MarkWorkerCompleted(workerId);
             }
-            catch
+            catch (Exception ex)
             {
+                Volatile.Write(ref inputClosed, 1);
+
                 if (pendingFrame is not null)
                 {
-                    ArrayPool<byte>.Shared.Return(pendingFrame.FrameBuffer);
-                    if (pendingFrame.MaskBuffer is not null)
-                    {
-                        ArrayPool<byte>.Shared.Return(pendingFrame.MaskBuffer);
-                    }
+                    FfmpegEncodeCoordinator.ReturnFrameBuffers(pendingFrame);
+                    pendingFrame = null;
                 }
-                frameChannel.Writer.TryComplete();
+
+                frameChannel.Writer.TryComplete(ex);
+                try { segmentCts.Cancel(); } catch { /* ignore */ }
+
+                bool mainExited = false;
+                bool maskExited = false;
+                try { mainExited = ffmpegProcess.HasExited; } catch { /* ignore */ }
+                try { maskExited = maskProcess is { HasExited: true }; } catch { /* ignore */ }
+
+                bool isFfmpegOrPipeFailure = !cancellationToken.IsCancellationRequested
+                    && (pipeFailure is not null || mainExited || maskExited);
+
+                if (isFfmpegOrPipeFailure)
+                {
+                    // Allow FFmpeg a brief moment to finish flushing stderr before force-killing.
+                    FfmpegEncodeCoordinator.TryFlushStderrAfterFailure(ffmpegProcess, timeoutMs: 2000);
+                    FfmpegEncodeCoordinator.TryFlushStderrAfterFailure(maskProcess, timeoutMs: 2000);
+                }
+
                 try { if (!ffmpegProcess.HasExited) ffmpegProcess.Kill(entireProcessTree: true); } catch { /* ignore */ }
                 try { if (maskProcess is { HasExited: false }) maskProcess.Kill(entireProcessTree: true); } catch { /* ignore */ }
                 try { pipeWriterTask.GetAwaiter().GetResult(); } catch { /* propagate primary exception */ }
+
+                if (isFfmpegOrPipeFailure)
+                {
+                    bool maskFailed = false;
+                    try
+                    {
+                        maskFailed = maskProcess is { HasExited: true }
+                            && (!ffmpegProcess.HasExited || (ffmpegProcess.ExitCode == 0 && maskProcess.ExitCode != 0));
+                    }
+                    catch { /* ignore */ }
+
+                    var failedProcess = maskFailed ? maskProcess! : ffmpegProcess;
+                    string role = maskFailed
+                        ? $"FFmpeg mask process for segment {workerId}"
+                        : $"FFmpeg process for segment {workerId}";
+                    var rootCause = pipeFailure ?? ex;
+                    string errorMessage = FfmpegEncodeCoordinator.FormatProcessFailureMessage(role, failedProcess, rootCause);
+                    _progress.LogError(errorMessage);
+                    throw new InvalidOperationException(errorMessage, rootCause);
+                }
+
                 throw;
             }
             finally
             {
+                try { ffmpegProcess.Exited -= OnUnexpectedFfmpegExit; } catch { /* ignore */ }
+                if (maskProcess is not null)
+                {
+                    try { maskProcess.Exited -= OnUnexpectedFfmpegExit; } catch { /* ignore */ }
+                }
+
                 workerState.StopLookahead();
+
+                if (pipeWriterTask.IsCompleted)
+                {
+                    while (frameChannel.Reader.TryRead(out var leftover))
+                    {
+                        FfmpegEncodeCoordinator.ReturnFrameBuffers(leftover);
+                    }
+                }
 
                 if (cachedUpdateYuvBuffer is not null)
                 {
@@ -496,6 +581,202 @@ namespace TwitchDownloaderCore.Rendering
                 latestUpdate?.Image?.Dispose();
                 latestUpdate?.Comments?.ForEach(x => x?.Release(_assets.SectionImageCache));
                 _assets.ImageBudget.UnregisterWorker(workerId);
+            }
+        }
+
+        public SKBitmap RenderSingleFrameBitmap(
+            int targetTick,
+            bool compositeCheckerboard,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var messages = _timeline.Messages;
+            var targetSeconds = Math.Max(0, targetTick / (double)Math.Max(1, _options.Framerate));
+            var maxCommentIdx = messages.Count == 0
+                ? -1
+                : GetNewestMessageIndex(-1, targetSeconds);
+
+            var stickyTracker = new StickyOverlayTracker(_timeline.StickyEvents, _options);
+            stickyTracker.AdvanceTo(targetSeconds);
+
+            using var workerState = new RenderWorkerState
+            {
+                WorkerId = 0,
+                TotalWorkers = 1,
+                MaxCommentIndex = maxCommentIdx,
+                SectionImageCache = _assets.SectionImageCache,
+                StickyTracker = stickyTracker,
+                ConsumedCommentIndex = maxCommentIdx,
+                InitialTargetIndex = maxCommentIdx,
+                ProducerNextIndex = maxCommentIdx + 1
+            };
+
+            UpdateFrame? updateFrame = null;
+            try
+            {
+                updateFrame = GenerateUpdateFrame(workerState, targetTick, null);
+                var expectedBgPixel = SimdPixelConverter.SampleClearedBackgroundPixel(_options.BackgroundColor);
+                var (frame, _, _) = GetFrameFromTickWithVersion(
+                    workerState,
+                    targetTick,
+                    updateFrame,
+                    yuvOnlyCompositing: false,
+                    expectedBgPixel);
+
+                return CloneFrameBitmap(frame, compositeCheckerboard);
+            }
+            finally
+            {
+                updateFrame?.Canvas?.Dispose();
+                updateFrame?.Image?.Dispose();
+                updateFrame?.Comments?.ForEach(x => x?.Release(_assets.SectionImageCache));
+                _assets.ImageBudget.UnregisterWorker(0);
+            }
+        }
+
+        public PreviewFrameSequence RenderFrameSequence(
+            ResolvedPreviewWindow window,
+            int maxPlaybackFps,
+            bool compositeCheckerboard,
+            Action<int, int>? onFrameProgress,
+            CancellationToken cancellationToken)
+        {
+            int renderFps = Math.Max(1, _options.Framerate);
+            int targetFps = Math.Clamp(maxPlaybackFps, 1, renderFps);
+            int tickStep = Math.Max(1, (int)Math.Round(renderFps / (double)targetFps));
+            double actualPlaybackFps = renderFps / (double)tickStep;
+
+            int startTick = window.StartTick;
+            int endTick = Math.Max(startTick + 1, window.EndTick);
+
+            var messages = _timeline.Messages;
+            var maxSeconds = Math.Max(0, (endTick - 1) / (double)renderFps);
+            var maxCommentIdx = messages.Count == 0 ? -1 : GetNewestMessageIndex(-1, maxSeconds);
+            var firstSeconds = Math.Max(0, startTick / (double)renderFps);
+            var firstNewestIdx = messages.Count == 0 ? -1 : GetNewestMessageIndex(-1, firstSeconds);
+
+            var stickyTracker = new StickyOverlayTracker(_timeline.StickyEvents, _options);
+            stickyTracker.AdvanceTo(firstSeconds);
+
+            using var workerState = new RenderWorkerState
+            {
+                WorkerId = 0,
+                TotalWorkers = 1,
+                MaxCommentIndex = maxCommentIdx,
+                SectionImageCache = _assets.SectionImageCache,
+                StickyTracker = stickyTracker,
+                ConsumedCommentIndex = firstNewestIdx,
+                InitialTargetIndex = firstNewestIdx,
+                ProducerNextIndex = firstNewestIdx + 1
+            };
+
+            var expectedBgPixel = SimdPixelConverter.SampleClearedBackgroundPixel(_options.BackgroundColor);
+            var keyFrames = new List<PreviewSequenceFrame>();
+            UpdateFrame? latestUpdate = null;
+            int logicalFrameCount = 0;
+            long lastEmittedVersion = -1;
+            int estimatedFrames = Math.Max(1, (endTick - startTick + tickStep - 1) / tickStep);
+            int updateFrameInterval = Math.Max(1, _options.UpdateFrame);
+            int lastUpdateBucket = -1;
+
+            try
+            {
+                for (int currentTick = startTick; currentTick < endTick; currentTick += tickStep)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    int bucket = currentTick / updateFrameInterval;
+                    if (latestUpdate is null || bucket != lastUpdateBucket)
+                    {
+                        latestUpdate = GenerateUpdateFrame(workerState, currentTick, latestUpdate);
+                        lastUpdateBucket = bucket;
+                    }
+
+                    var (frame, version, _) = GetFrameFromTickWithVersion(
+                        workerState,
+                        currentTick,
+                        latestUpdate,
+                        yuvOnlyCompositing: false,
+                        expectedBgPixel);
+
+                    if (keyFrames.Count > 0 && version == lastEmittedVersion)
+                    {
+                        var last = keyFrames[^1];
+                        keyFrames[^1] = last with { FrameDurationCount = last.FrameDurationCount + 1 };
+                    }
+                    else
+                    {
+                        var cloned = CloneFrameBitmap(frame, compositeCheckerboard);
+                        keyFrames.Add(new PreviewSequenceFrame(cloned, logicalFrameCount, 1));
+                        lastEmittedVersion = version;
+                    }
+
+                    logicalFrameCount++;
+                    onFrameProgress?.Invoke(logicalFrameCount, estimatedFrames);
+                }
+
+                return new PreviewFrameSequence(
+                    keyFrames,
+                    logicalFrameCount,
+                    actualPlaybackFps,
+                    _options.ChatWidth,
+                    _options.ChatHeight,
+                    window);
+            }
+            catch
+            {
+                foreach (var kf in keyFrames)
+                {
+                    kf.Bitmap?.Dispose();
+                }
+                throw;
+            }
+            finally
+            {
+                latestUpdate?.Canvas?.Dispose();
+                latestUpdate?.Image?.Dispose();
+                latestUpdate?.Comments?.ForEach(x => x?.Release(_assets.SectionImageCache));
+                _assets.ImageBudget.UnregisterWorker(0);
+            }
+        }
+
+        internal static SKBitmap CloneFrameBitmap(SKBitmap source, bool compositeCheckerboard)
+        {
+            int w = source.Width;
+            int h = source.Height;
+            var output = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var canvas = new SKCanvas(output);
+
+            if (compositeCheckerboard)
+            {
+                DrawDarkAlphaCheckerboard(canvas, w, h);
+                using var srcOverPaint = new SKPaint { BlendMode = SKBlendMode.SrcOver };
+                canvas.DrawBitmap(source, 0, 0, srcOverPaint);
+            }
+            else
+            {
+                canvas.Clear(SKColors.Transparent);
+                using var copyPaint = new SKPaint { BlendMode = SKBlendMode.Src };
+                canvas.DrawBitmap(source, 0, 0, copyPaint);
+            }
+
+            canvas.Flush();
+            return output;
+        }
+
+        internal static void DrawDarkAlphaCheckerboard(SKCanvas canvas, int width, int height, int tileSize = 12)
+        {
+            using var darkTile = new SKPaint { Color = new SKColor(0xFF1E1E22) };
+            using var lightTile = new SKPaint { Color = new SKColor(0xFF2A2A30) };
+
+            canvas.Clear(darkTile.Color);
+            for (int y = 0; y < height; y += tileSize)
+            {
+                for (int x = ((y / tileSize) & 1) * tileSize; x < width; x += tileSize * 2)
+                {
+                    canvas.DrawRect(x, y, tileSize, tileSize, lightTile);
+                }
             }
         }
 
@@ -599,9 +880,10 @@ namespace TwitchDownloaderCore.Rendering
                         continue;
                     }
 
-                    foreach (var (drawPoint, emote) in comment.Emotes)
+                    for (int e = 0; e < comment.Emotes.Count; e++)
                     {
-                        if (emote.FrameCount <= 1)
+                        var (drawPoint, emote) = comment.Emotes[e];
+                        if (emote.FrameCount <= 1 && !ShouldCompositeInAnimLayer(comment.Emotes, e))
                         {
                             continue;
                         }
@@ -639,7 +921,8 @@ namespace TwitchDownloaderCore.Rendering
                         for (int s = 0; s < slotsSpan.Length; s++)
                         {
                             ref var slot = ref slotsSpan[s];
-                            if ((slot.DrawX & 1) != 0
+                            if (slot.Emote.FrameCount <= 1
+                                || (slot.DrawX & 1) != 0
                                 || (slot.DrawY & 1) != 0
                                 || (slot.Width & 1) != 0
                                 || (slot.Height & 1) != 0
@@ -809,6 +1092,39 @@ namespace TwitchDownloaderCore.Rendering
             return true;
         }
 
+        internal static bool ShouldCompositeInAnimLayer(List<EmotePosition> emotes, int index)
+        {
+            var (drawPoint, emote) = emotes[index];
+            if (emote.FrameCount > 1)
+            {
+                return true;
+            }
+
+            int left = drawPoint.X;
+            int top = drawPoint.Y;
+            int right = left + emote.Width;
+            int bottom = top + emote.Height;
+
+            for (int prev = 0; prev < index; prev++)
+            {
+                var (prevPoint, prevEmote) = emotes[prev];
+                if (prevEmote.FrameCount <= 1)
+                {
+                    continue;
+                }
+
+                if (left < prevPoint.X + prevEmote.Width
+                    && right > prevPoint.X
+                    && top < prevPoint.Y + prevEmote.Height
+                    && bottom > prevPoint.Y)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private int GetNewestMessageIndex(int lastIndex, double currentTimeSeconds)
         {
             var messages = _timeline.Messages;
@@ -836,9 +1152,12 @@ namespace TwitchDownloaderCore.Rendering
                 return;
             }
 
-            var windowSize = Math.Clamp(Environment.ProcessorCount * 8 / Math.Max(1, workerState.TotalWorkers), 32, 128);
-            var chunkSize = Math.Clamp(Environment.ProcessorCount * 2 / Math.Max(1, workerState.TotalWorkers), 8, 32);
-            var maxParallel = Math.Clamp(Environment.ProcessorCount / Math.Max(1, workerState.TotalWorkers), 1, 8);
+            int totalWorkers = Math.Max(1, workerState.TotalWorkers);
+            var windowSize = Math.Clamp(Environment.ProcessorCount * 4 / totalWorkers, 16, 64);
+            var chunkSize = Math.Clamp(Environment.ProcessorCount * 2 / totalWorkers, 4, 16);
+            var maxParallel = totalWorkers > 1
+                ? Math.Clamp(Environment.ProcessorCount / (totalWorkers * 2), 1, 4)
+                : Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
             var parallelOpts = new ParallelOptions
             {
                 MaxDegreeOfParallelism = maxParallel,
@@ -846,8 +1165,11 @@ namespace TwitchDownloaderCore.Rendering
             };
             WaitHandle[] waitHandles = [workerState.LookaheadWakeSignal, producerToken.WaitHandle];
 
+            var executionController = _options.ExecutionController;
+
             while (!producerToken.IsCancellationRequested)
             {
+                executionController?.WaitIfPaused(producerToken);
                 int consumed = Volatile.Read(ref workerState.ConsumedCommentIndex);
                 int nextIdx = Math.Max(workerState.ProducerNextIndex, consumed + 1);
                 if (nextIdx > maxCommentIdx)
@@ -992,36 +1314,35 @@ namespace TwitchDownloaderCore.Rendering
                 Volatile.Write(ref workerState.ConsumedCommentIndex, newestCommentIndex);
                 workerState.LookaheadWakeSignal.Set();
 
-                for (int currentIndex = oldCommentIndex + 1; currentIndex <= newestCommentIndex; currentIndex++)
+                if (commentList.Count == 0 && newestCommentIndex - oldCommentIndex > 1)
                 {
-                    bool alreadyModerated = _options.ModerationMode is ModerationDisplayMode.Strikethrough or ModerationDisplayMode.ReplaceDeleted
-                        && messages[currentIndex].ModeratedAtSeconds is double modAt
-                        && currentTimeSeconds >= modAt;
-
-                    if (alreadyModerated)
+                    // Initial viewport backfill: render newest-to-oldest and stop as soon as the viewport is full
+                    // so non-initial segments do not waste startup time rendering ~80 off-screen historical comments.
+                    int remainingHeight = _options.ChatHeight;
+                    var backfill = new List<CommentSection>();
+                    for (int currentIndex = newestCommentIndex; currentIndex > oldCommentIndex && remainingHeight > -_options.VerticalPadding; currentIndex--)
                     {
-                        if (workerState.PreRenderedSections.TryRemove(currentIndex, out var unmoderated))
-                        {
-                            unmoderated?.Release(_assets.SectionImageCache);
-                        }
-                        var modComment = _sectionRenderer.RenderSection(messages, currentIndex, ctx, isModerated: true);
-                        if (modComment is not null)
-                        {
-                            _assets.ImageBudget.MarkDrawn(modComment.Emotes, workerState.WorkerId);
-                            commentList.Add(modComment);
-                            anyCommentAdded = true;
-                        }
-                    }
-                    else
-                    {
-                        if (!workerState.PreRenderedSections.TryRemove(currentIndex, out var comment))
-                        {
-                            comment = _sectionRenderer.RenderSection(messages, currentIndex, ctx);
-                        }
-
+                        var comment = AcquireCommentSection(workerState, messages, currentIndex, currentTimeSeconds, ctx);
                         if (comment is not null)
                         {
-                            _assets.ImageBudget.MarkDrawn(comment.Emotes, workerState.WorkerId);
+                            backfill.Add(comment);
+                            remainingHeight -= comment.Image.Info.Height + _options.VerticalPadding;
+                        }
+                    }
+
+                    for (int i = backfill.Count - 1; i >= 0; i--)
+                    {
+                        commentList.Add(backfill[i]);
+                        anyCommentAdded = true;
+                    }
+                }
+                else
+                {
+                    for (int currentIndex = oldCommentIndex + 1; currentIndex <= newestCommentIndex; currentIndex++)
+                    {
+                        var comment = AcquireCommentSection(workerState, messages, currentIndex, currentTimeSeconds, ctx);
+                        if (comment is not null)
+                        {
                             commentList.Add(comment);
                             anyCommentAdded = true;
                         }
@@ -1119,9 +1440,10 @@ namespace TwitchDownloaderCore.Rendering
 
                                 frameCanvas.DrawBitmap(comment.Image.Bitmap, 0, frameHeight);
 
-                                foreach (var (drawPoint, emote) in comment.Emotes)
+                                for (int e = 0; e < comment.Emotes.Count; e++)
                                 {
-                                    if (emote.FrameCount == 1)
+                                    var (drawPoint, emote) = comment.Emotes[e];
+                                    if (emote.FrameCount == 1 && (!comment.HasAnimatedEmotes || !ShouldCompositeInAnimLayer(comment.Emotes, e)))
                                     {
                                         frameCanvas.DrawImage(emote.EmoteFrames[0], drawPoint.X, drawPoint.Y + frameHeight);
                                     }
@@ -1175,9 +1497,10 @@ namespace TwitchDownloaderCore.Rendering
                         hasAnimatedEmotes = true;
                     }
 
-                    foreach (var (drawPoint, emote) in comment.Emotes)
+                    for (int e = 0; e < comment.Emotes.Count; e++)
                     {
-                        if (emote.FrameCount == 1)
+                        var (drawPoint, emote) = comment.Emotes[e];
+                        if (emote.FrameCount == 1 && (!comment.HasAnimatedEmotes || !ShouldCompositeInAnimLayer(comment.Emotes, e)))
                         {
                             frameCanvas.DrawImage(emote.EmoteFrames[0], drawPoint.X, drawPoint.Y + frameHeight);
                         }
@@ -1217,6 +1540,39 @@ namespace TwitchDownloaderCore.Rendering
             lastUpdate.StickySignature = stickySig;
             lastUpdate.Version = ++workerState.FrameVersionCounter;
             return lastUpdate;
+        }
+
+        private CommentSection? AcquireCommentSection(
+            RenderWorkerState workerState,
+            IReadOnlyList<TimelineMessage> messages,
+            int messageIndex,
+            double currentTimeSeconds,
+            SectionRenderContext ctx)
+        {
+            bool alreadyModerated = _options.ModerationMode is ModerationDisplayMode.Strikethrough or ModerationDisplayMode.ReplaceDeleted
+                && messages[messageIndex].ModeratedAtSeconds is double modAt
+                && currentTimeSeconds >= modAt;
+
+            CommentSection? comment;
+            if (alreadyModerated)
+            {
+                if (workerState.PreRenderedSections.TryRemove(messageIndex, out var unmoderated))
+                {
+                    unmoderated?.Release(_assets.SectionImageCache);
+                }
+                comment = _sectionRenderer.RenderSection(messages, messageIndex, ctx, isModerated: true);
+            }
+            else if (!workerState.PreRenderedSections.TryRemove(messageIndex, out comment))
+            {
+                comment = _sectionRenderer.RenderSection(messages, messageIndex, ctx);
+            }
+
+            if (comment is not null)
+            {
+                _assets.ImageBudget.MarkDrawn(comment.Emotes, workerState.WorkerId);
+            }
+
+            return comment;
         }
 
         private static void PopulateOnScreenImages(

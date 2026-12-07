@@ -101,7 +101,7 @@ namespace TwitchDownloaderCore.Rendering
             {
                 try
                 {
-                    var userInfo = await TwitchHelper.GetUserInfo([streamer.id.ToString()]).ConfigureAwait(false);
+                    var userInfo = await TwitchHelper.GetUserInfo([streamer.id.ToString()], cancellationToken).ConfigureAwait(false);
                     var resolved = userInfo?.data?.users?.FirstOrDefault();
                     if (resolved is not null)
                     {

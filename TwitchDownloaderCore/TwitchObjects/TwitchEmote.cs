@@ -273,7 +273,7 @@ namespace TwitchDownloaderCore.TwitchObjects
                 const int ChunkSize = 16;
                 int poolLen = Math.Min(FrameCount, ChunkSize);
                 var chunkBitmaps = new SKBitmap[poolLen];
-                var maxParallel = Math.Clamp(Environment.ProcessorCount, 2, 16);
+                var maxParallel = Math.Clamp(Environment.ProcessorCount / 2, 2, 8);
                 var parallelOpts = new ParallelOptions { MaxDegreeOfParallelism = maxParallel };
 
                 try

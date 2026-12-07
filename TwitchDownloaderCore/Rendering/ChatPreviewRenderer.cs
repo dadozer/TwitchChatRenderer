@@ -1,366 +1,494 @@
 #nullable enable
 using SkiaSharp;
-using TwitchDownloaderCore.Chat;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using TwitchDownloaderCore.Chat.Timeline;
-using TwitchDownloaderCore.Models;
+using TwitchDownloaderCore.Interfaces;
 using TwitchDownloaderCore.Models.Render;
 using TwitchDownloaderCore.Options;
+using TwitchDownloaderCore.Rendering.Encoding;
 using TwitchDownloaderCore.Services;
-using TwitchDownloaderCore.Tools;
 using TwitchDownloaderCore.TwitchObjects;
 
 namespace TwitchDownloaderCore.Rendering
 {
     /// <summary>
-    /// Renders live preview bitmaps for the GUI using the exact production <see cref="TextLayoutEngine"/> and
-    /// <see cref="MessageSectionRenderer"/> pipeline over synthesized in-memory assets (zero network I/O).
-    /// Eliminates drift between live preview and actual encoded chat output.
+    /// Unified production preview renderer shared across ChatRenderCLI (<c>chatpreview</c>) and ChatRenderGUI.
+    /// Uses the exact <see cref="AssetCatalog"/>, <see cref="TimelineCompiler"/>, <see cref="MessageSectionRenderer"/>,
+    /// <see cref="StickyOverlayRenderer"/>, and <see cref="SegmentCompositor"/> pipeline over either a loaded
+    /// <see cref="ChatRoot"/> (sliced to the preview window + backfill for fast startup) or the built-in
+    /// <see cref="DummyChatGenerator"/> dataset when no JSON is loaded.
     /// </summary>
     public static class ChatPreviewRenderer
     {
+        private sealed class NullTaskProgress : ITaskProgress
+        {
+            public static readonly NullTaskProgress Instance = new();
+            public void SetStatus(string status) { }
+            public void SetTemplateStatus(string statusTemplate, int initialPercent) { }
+            public void SetTemplateStatus(string statusTemplate, int initialPercent, TimeSpan initialTime1, TimeSpan initialTime2) { }
+            public void ReportProgress(int percent) { }
+            public void ReportProgress(int percent, TimeSpan time1, TimeSpan time2) { }
+            public void LogVerbose(string logMessage) { }
+            public void LogVerbose(DefaultInterpolatedStringHandler logMessage) { }
+            public void LogInfo(string logMessage) { }
+            public void LogInfo(DefaultInterpolatedStringHandler logMessage) { }
+            public void LogWarning(string logMessage) { }
+            public void LogWarning(DefaultInterpolatedStringHandler logMessage) { }
+            public void LogError(string logMessage) { }
+            public void LogError(DefaultInterpolatedStringHandler logMessage) { }
+            public void LogFfmpeg(string logMessage) { }
+        }
+
+        /// <summary>
+        /// Synchronous convenience wrapper preserving compatibility with callers expecting a single bitmap from options alone.
+        /// Renders the built-in dummy chat at the default 25% mark using the production pipeline.
+        /// </summary>
         public static SKBitmap RenderPreviewBitmap(ChatRenderOptions sourceOptions, int previewWidth, int previewHeight)
         {
-            previewWidth = Math.Max(16, previewWidth);
-            previewHeight = Math.Max(16, previewHeight);
+            var opts = CloneRenderOptions(sourceOptions);
+            opts.ChatWidth = Math.Max(16, previewWidth);
+            opts.ChatHeight = Math.Max(16, previewHeight);
+            opts.Framerate = Math.Max(1, opts.Framerate > 0 ? opts.Framerate : 30);
+            opts.UpdateRate = opts.UpdateRate > 0 ? opts.UpdateRate : 0.2;
 
-            var previewOptions = CloneForPreview(sourceOptions, previewWidth, previewHeight);
-            var bitmap = new SKBitmap(previewWidth, previewHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
-            using var canvas = new SKCanvas(bitmap);
-
-            // 1. Draw transparency checkerboard so alpha channel settings are clearly visible
-            using (var darkTile = new SKPaint { Color = new SKColor(0xFF1C1C20) })
-            using (var lightTile = new SKPaint { Color = new SKColor(0xFF28282E) })
+            var req = new ChatPreviewRequest
             {
-                canvas.Clear(darkTile.Color);
-                const int tileSize = 8;
-                for (int y = 0; y < previewHeight; y += tileSize)
-                {
-                    for (int x = ((y / tileSize) & 1) * tileSize; x < previewWidth; x += tileSize * 2)
-                    {
-                        canvas.DrawRect(x, y, tileSize, tileSize, lightTile);
-                    }
-                }
-            }
+                OutputType = PreviewOutputType.Image,
+                Position = "25%",
+                CompositeAlphaCheckerboard = true,
+                RawAlpha = false
+            };
 
-            // 2. Blend configured chat background color over checkerboard
-            using (var bgPaint = new SKPaint { Color = previewOptions.BackgroundColor, BlendMode = SKBlendMode.SrcOver })
-            {
-                canvas.DrawRect(0, 0, previewWidth, previewHeight, bgPaint);
-            }
-
-            string cacheDir = CacheDirectoryService.GetCacheDirectory(previewOptions.TempFolder);
-            using var layout = new TextLayoutEngine(previewOptions);
-            using var assets = new AssetCatalog(previewOptions, cacheDir, layout.BaseOutlinePaint);
-            SeedPreviewAssets(assets, previewOptions);
-
-            var sectionRenderer = new MessageSectionRenderer(previewOptions, assets, layout);
-            var ctx = layout.GetWorkerContext();
-            var sampleMessages = BuildPreviewTimelineMessages(previewOptions);
-
-            var renderedSections = new List<CommentSection>(sampleMessages.Count);
-            try
-            {
-                for (int i = 0; i < sampleMessages.Count; i++)
-                {
-                    var sec = sectionRenderer.RenderSection(sampleMessages, i, ctx);
-                    if (sec is not null)
-                    {
-                        renderedSections.Add(sec);
-                    }
-                }
-
-                int cursorY = previewHeight;
-                int verticalPadding = Math.Max(2, previewOptions.VerticalPadding);
-                for (int i = renderedSections.Count - 1; i >= 0; i--)
-                {
-                    var sec = renderedSections[i];
-                    int secHeight = sec.Image.Info.Height;
-                    cursorY -= secHeight + verticalPadding;
-                    if (cursorY < -secHeight)
-                    {
-                        break;
-                    }
-
-                    var msg = sampleMessages[sec.CommentIndex];
-                    var rowBg = layout.GetMessageBackground(msg, sec.CommentIndex, ctx, out _);
-                    if (rowBg != previewOptions.BackgroundColor)
-                    {
-                        using var rowBgPaint = new SKPaint { Color = rowBg, BlendMode = SKBlendMode.SrcOver };
-                        canvas.DrawRect(0, cursorY - verticalPadding / 2f, previewWidth, secHeight + verticalPadding, rowBgPaint);
-                    }
-
-                    canvas.DrawBitmap(sec.Image.Bitmap, 0, cursorY);
-
-                    foreach (var (drawPoint, emote) in sec.Emotes)
-                    {
-                        if (emote.FrameCount >= 1)
-                        {
-                            canvas.DrawImage(emote.EmoteFrames[0], drawPoint.X, drawPoint.Y + cursorY);
-                        }
-                    }
-                }
-            }
-            finally
-            {
-                for (int i = 0; i < renderedSections.Count; i++)
-                {
-                    renderedSections[i].Release(assets.SectionImageCache);
-                }
-            }
-
-            canvas.Flush();
+            var (bitmap, _) = RenderStaticImageAsync(null, opts, req, NullTaskProgress.Instance, CancellationToken.None)
+                .GetAwaiter()
+                .GetResult();
             return bitmap;
         }
 
-        private static ChatRenderOptions CloneForPreview(ChatRenderOptions src, int width, int height)
+        /// <summary>
+        /// Renders a single static preview frame at the requested position (percentage, timestamp, or auto).
+        /// Composites a dark checkerboard only when the render settings use alpha transparency and raw alpha is not requested.
+        /// </summary>
+        public static async Task<(SKBitmap Bitmap, ResolvedPreviewWindow Window)> RenderStaticImageAsync(
+            ChatRoot? sourceRoot,
+            ChatRenderOptions sourceOptions,
+            ChatPreviewRequest request,
+            ITaskProgress? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(sourceOptions);
+            ArgumentNullException.ThrowIfNull(request);
+
+            var effectiveProgress = progress ?? NullTaskProgress.Instance;
+            var imageRequest = new ChatPreviewRequest
+            {
+                OutputType = PreviewOutputType.Image,
+                Position = request.Position,
+                DurationSeconds = request.DurationSeconds,
+                CompositeAlphaCheckerboard = request.CompositeAlphaCheckerboard,
+                RawAlpha = request.RawAlpha,
+                ImageQuality = request.ImageQuality
+            };
+
+            using var session = await PrepareSessionAsync(sourceRoot, sourceOptions, imageRequest, isVideoOutput: false, effectiveProgress, cancellationToken)
+                .ConfigureAwait(false);
+
+            var bitmap = await Task.Run(
+                () => session.Compositor.RenderSingleFrameBitmap(
+                    session.Window.StartTick,
+                    session.Window.AppliedCheckerboard,
+                    cancellationToken),
+                cancellationToken).ConfigureAwait(false);
+
+            return (bitmap, session.Window);
+        }
+
+        /// <summary>
+        /// Renders a static preview frame and writes it to disk as PNG, WebP, or JPEG (inferred from file extension).
+        /// </summary>
+        public static async Task<ResolvedPreviewWindow> SaveStaticImageAsync(
+            ChatRoot? sourceRoot,
+            ChatRenderOptions sourceOptions,
+            ChatPreviewRequest request,
+            string outputFilePath,
+            ITaskProgress? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(sourceOptions);
+            ArgumentNullException.ThrowIfNull(request);
+            if (string.IsNullOrWhiteSpace(outputFilePath))
+            {
+                throw new ArgumentException("Output file path is required.", nameof(outputFilePath));
+            }
+
+            var effectiveProgress = progress ?? NullTaskProgress.Instance;
+            var options = CloneRenderOptions(sourceOptions);
+            options.OutputFile = outputFilePath;
+
+            var outputFileInfo = TwitchHelper.ClaimFile(options.OutputFile, options.FileCollisionCallback, effectiveProgress);
+            options.OutputFile = outputFileInfo.FullName;
+
+            var (bitmap, window) = await RenderStaticImageAsync(sourceRoot, options, request, effectiveProgress, cancellationToken)
+                .ConfigureAwait(false);
+
+            using (bitmap)
+            {
+                var format = PreviewPositionResolver.ResolveImageFormat(outputFileInfo.FullName);
+                int quality = Math.Clamp(request.ImageQuality, 1, 100);
+                using var encoded = bitmap.Encode(format, quality);
+                if (encoded is null)
+                {
+                    throw new InvalidOperationException($"SkiaSharp failed to encode preview image as {format}.");
+                }
+
+                await using var fs = outputFileInfo.Open(FileMode.Create, FileAccess.Write, FileShare.Read);
+                encoded.SaveTo(fs);
+                await fs.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return window;
+        }
+
+        /// <summary>
+        /// Renders a deduplicated in-memory frame sequence for smooth, codec-independent GUI playback.
+        /// Composites the dark checkerboard only when the render settings use alpha transparency.
+        /// </summary>
+        public static async Task<PreviewFrameSequence> RenderSequenceAsync(
+            ChatRoot? sourceRoot,
+            ChatRenderOptions sourceOptions,
+            ChatPreviewRequest request,
+            int maxPlaybackFps = 24,
+            Action<int, int>? onFrameProgress = null,
+            ITaskProgress? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(sourceOptions);
+            ArgumentNullException.ThrowIfNull(request);
+
+            var effectiveProgress = progress ?? NullTaskProgress.Instance;
+            var videoRequest = new ChatPreviewRequest
+            {
+                OutputType = PreviewOutputType.Video,
+                Position = request.Position,
+                DurationSeconds = request.DurationSeconds,
+                CompositeAlphaCheckerboard = request.CompositeAlphaCheckerboard,
+                RawAlpha = request.RawAlpha,
+                ImageQuality = request.ImageQuality
+            };
+
+            using var session = await PrepareSessionAsync(sourceRoot, sourceOptions, videoRequest, isVideoOutput: false, effectiveProgress, cancellationToken)
+                .ConfigureAwait(false);
+
+            return await Task.Run(
+                () => session.Compositor.RenderFrameSequence(
+                    session.Window,
+                    maxPlaybackFps,
+                    session.Window.AppliedCheckerboard,
+                    onFrameProgress,
+                    cancellationToken),
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Encodes a video preview clip (default 5s at 25% of full render length) via single-worker FFmpeg
+        /// using the exact configured encoder/codec/output arguments.
+        /// </summary>
+        public static async Task<ResolvedPreviewWindow> RenderVideoClipAsync(
+            ChatRoot? sourceRoot,
+            ChatRenderOptions sourceOptions,
+            ChatPreviewRequest request,
+            ITaskProgress? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(sourceOptions);
+            ArgumentNullException.ThrowIfNull(request);
+            if (string.IsNullOrWhiteSpace(sourceOptions.OutputFile))
+            {
+                throw new ArgumentException("Output file path is required for video preview.", nameof(sourceOptions));
+            }
+
+            var effectiveProgress = progress ?? NullTaskProgress.Instance;
+            var options = CloneRenderOptions(sourceOptions);
+            options.ParallelJobs = 1;
+            options.GenerateMask = false;
+            if (options.EnsureEvenDimensions())
+            {
+                effectiveProgress.LogWarning("Width and Height MUST be even, rounding up to the nearest even number to prevent errors");
+            }
+
+            var videoRequest = new ChatPreviewRequest
+            {
+                OutputType = PreviewOutputType.Video,
+                Position = request.Position,
+                DurationSeconds = request.DurationSeconds,
+                CompositeAlphaCheckerboard = false,
+                RawAlpha = true,
+                ImageQuality = request.ImageQuality
+            };
+
+            var outputFileInfo = TwitchHelper.ClaimFile(options.OutputFile, options.FileCollisionCallback, effectiveProgress);
+            options.OutputFile = outputFileInfo.FullName;
+
+            await using var outputFs = outputFileInfo.Open(FileMode.Create, FileAccess.Write, FileShare.Read);
+
+            try
+            {
+                using var session = await PrepareSessionAsync(sourceRoot, options, videoRequest, isVideoOutput: true, effectiveProgress, cancellationToken)
+                    .ConfigureAwait(false);
+
+                // Release claimed placeholder before FFmpeg opens the output file
+                outputFs.Close();
+                outputFileInfo.Refresh();
+                if (outputFileInfo.Exists)
+                {
+                    outputFileInfo.Delete();
+                }
+
+                int totalTicks = Math.Max(1, session.Window.EndTick - session.Window.StartTick);
+                var stopwatch = Stopwatch.StartNew();
+                using var progressTracker = new RenderProgressTracker(
+                    [totalTicks],
+                    totalTicks,
+                    session.Options.Framerate,
+                    stopwatch,
+                    effectiveProgress);
+
+                FfmpegProcess? ffmpegProcess = null;
+                try
+                {
+                    ffmpegProcess = FfmpegEncodeCoordinator.StartEncoderProcess(
+                        session.Options,
+                        outputFileInfo,
+                        isMask: false,
+                        parallelJobs: 1,
+                        effectiveProgress,
+                        out var encodingPlan,
+                        line => progressTracker.ReportFfmpegStderrLine(0, line));
+
+                    session.Options.ExecutionController?.EnterRenderingPhase([ffmpegProcess], 1, progressTracker);
+                    progressTracker.StartPeriodicReporting(intervalMs: 250);
+
+                    await Task.Run(
+                        () => session.Compositor.RenderSegment(
+                            workerId: 0,
+                            totalWorkers: 1,
+                            startTick: session.Window.StartTick,
+                            endTick: session.Window.EndTick,
+                            progressTracker: progressTracker,
+                            ffmpegProcess: ffmpegProcess,
+                            mainPlan: encodingPlan,
+                            maskProcess: null,
+                            cancellationToken: cancellationToken),
+                        cancellationToken).ConfigureAwait(false);
+
+                    progressTracker.EmitProgressNow();
+                    progressTracker.StopPeriodicReporting();
+                    session.Options.ExecutionController?.ExitRenderingPhase();
+
+                    FfmpegEncodeCoordinator.TerminateAndDispose(ffmpegProcess, killIfRunning: false);
+                    ffmpegProcess = null;
+
+                    stopwatch.Stop();
+                    progressTracker.EmitFinal();
+                }
+                finally
+                {
+                    session.Options.ExecutionController?.ExitRenderingPhase();
+                    progressTracker.StopPeriodicReporting();
+                    FfmpegEncodeCoordinator.TerminateAndDispose(ffmpegProcess, killIfRunning: true);
+                }
+
+                return session.Window;
+            }
+            catch
+            {
+                await Task.Delay(100, CancellationToken.None).ConfigureAwait(false);
+                TwitchHelper.CleanUpClaimedFile(outputFileInfo, outputFs, effectiveProgress);
+                throw;
+            }
+        }
+
+        private sealed class PreparedPreviewSession : IDisposable
+        {
+            public required ChatRenderOptions Options { get; init; }
+            public required ResolvedPreviewWindow Window { get; init; }
+            public required TextLayoutEngine Layout { get; init; }
+            public required AssetCatalog Assets { get; init; }
+            public required SegmentCompositor Compositor { get; init; }
+
+            public void Dispose()
+            {
+                Assets.Dispose();
+                Layout.Dispose();
+            }
+        }
+
+        private static async Task<PreparedPreviewSession> PrepareSessionAsync(
+            ChatRoot? sourceRoot,
+            ChatRenderOptions sourceOptions,
+            ChatPreviewRequest request,
+            bool isVideoOutput,
+            ITaskProgress progress,
+            CancellationToken cancellationToken)
+        {
+            var options = CloneRenderOptions(sourceOptions);
+            options.ChatWidth = Math.Max(16, options.ChatWidth);
+            options.ChatHeight = Math.Max(16, options.ChatHeight);
+            options.Framerate = Math.Max(1, options.Framerate > 0 ? options.Framerate : 30);
+            options.UpdateRate = options.UpdateRate > 0 ? options.UpdateRate : 0.2;
+            options.FontSize = Math.Max(6.0, options.FontSize);
+            if (string.IsNullOrWhiteSpace(options.Font))
+            {
+                options.Font = "Inter Embedded";
+            }
+            if (isVideoOutput)
+            {
+                options.EnsureEvenDimensions();
+            }
+
+            bool isDummy = sourceRoot is null;
+            ChatRoot root = sourceRoot ?? DummyChatGenerator.Create(options);
+            if (isDummy)
+            {
+                // Dummy chat is fully self-contained; never hit the network
+                options.Offline = true;
+            }
+
+            var window = PreviewPositionResolver.ResolveWindow(root, options, request, isDummySource: isDummy);
+
+            // Slice huge VOD JSONs to the preview window + backfill so asset fetching stays fast
+            var slicedRoot = isDummy
+                ? root
+                : ChatPreviewSlicer.SliceForWindow(root, window.PreviewStartSeconds, window.PreviewEndSeconds);
+
+            string cacheDir = CacheDirectoryService.GetCacheDirectory(options.TempFolder);
+            var layout = new TextLayoutEngine(options, progress);
+            var assets = new AssetCatalog(options, cacheDir, layout.BaseOutlinePaint, progress);
+
+            try
+            {
+                progress.SetStatus("Loading Preview Assets...");
+                await assets.LoadAsync(slicedRoot, progress, cancellationToken).ConfigureAwait(false);
+                if (isDummy)
+                {
+                    DummyChatGenerator.SeedDummyAvatars(assets, options, slicedRoot.comments ?? []);
+                }
+
+                var timeline = TimelineCompiler.Compile(slicedRoot, options, progress);
+                var sectionRenderer = new MessageSectionRenderer(options, assets, layout);
+                var stickyRenderer = new StickyOverlayRenderer(options, assets, layout);
+                var compositor = new SegmentCompositor(
+                    options,
+                    timeline,
+                    assets,
+                    layout,
+                    sectionRenderer,
+                    stickyRenderer,
+                    progress);
+
+                return new PreparedPreviewSession
+                {
+                    Options = options,
+                    Window = window,
+                    Layout = layout,
+                    Assets = assets,
+                    Compositor = compositor
+                };
+            }
+            catch
+            {
+                assets.Dispose();
+                layout.Dispose();
+                throw;
+            }
+        }
+
+        private static ChatRenderOptions CloneRenderOptions(ChatRenderOptions src)
         {
             return new ChatRenderOptions
             {
-                ChatWidth = width,
-                ChatHeight = height,
+                InputFile = src.InputFile,
+                OutputFile = src.OutputFile,
                 BackgroundColor = src.BackgroundColor,
                 AlternateBackgroundColor = src.AlternateBackgroundColor,
                 AlternateMessageBackgrounds = src.AlternateMessageBackgrounds,
+                HighlightUserColor = src.HighlightUserColor,
                 MessageColor = src.MessageColor,
-                Font = string.IsNullOrWhiteSpace(src.Font) ? "Inter Embedded" : src.Font,
-                FontSize = Math.Max(6.0, src.FontSize),
-                UsernameFontScale = src.UsernameFontScale <= 0 ? 1.0 : src.UsernameFontScale,
+                Sharpening = src.Sharpening,
+                ChatHeight = src.ChatHeight,
+                ChatWidth = src.ChatWidth,
+                BttvEmotes = src.BttvEmotes,
+                FfzEmotes = src.FfzEmotes,
+                StvEmotes = src.StvEmotes,
+                Outline = src.Outline,
+                OutlineSize = src.OutlineSize,
+                Font = src.Font,
+                FontSize = src.FontSize,
                 MessageFontStyle = src.MessageFontStyle,
                 UsernameFontStyle = src.UsernameFontStyle,
-                EmoteScale = src.EmoteScale <= 0 ? 1.0 : src.EmoteScale,
-                BadgeScale = src.BadgeScale <= 0 ? 1.0 : src.BadgeScale,
-                EmojiScale = src.EmojiScale <= 0 ? 1.0 : src.EmojiScale,
-                AvatarScale = src.AvatarScale <= 0 ? 1.0 : src.AvatarScale,
-                VerticalSpacingScale = src.VerticalSpacingScale <= 0 ? 1.0 : src.VerticalSpacingScale,
-                SidePaddingScale = src.SidePaddingScale <= 0 ? 1.0 : src.SidePaddingScale,
-                SectionHeightScale = src.SectionHeightScale <= 0 ? 1.0 : src.SectionHeightScale,
-                WordSpacingScale = src.WordSpacingScale <= 0 ? 1.0 : src.WordSpacingScale,
-                EmoteSpacingScale = src.EmoteSpacingScale <= 0 ? 1.0 : src.EmoteSpacingScale,
-                AccentStrokeScale = src.AccentStrokeScale <= 0 ? 1.0 : src.AccentStrokeScale,
-                AccentIndentScale = src.AccentIndentScale <= 0 ? 1.0 : src.AccentIndentScale,
-                Outline = src.Outline,
-                OutlineSize = Math.Max(0.5, src.OutlineSize),
                 Timestamp = src.Timestamp,
-                ChatBadges = src.ChatBadges,
-                ChatBadgeMask = src.ChatBadgeMask,
-                RenderUserAvatars = src.RenderUserAvatars,
+                Framerate = src.Framerate,
+                VariableFramerate = src.VariableFramerate,
+                UpdateRate = src.UpdateRate,
+                GenerateMask = src.GenerateMask,
+                InputArgs = src.InputArgs,
+                OutputArgs = src.OutputArgs,
+                FfmpegPath = src.FfmpegPath,
+                TempFolder = src.TempFolder,
                 SubMessages = src.SubMessages,
-                AdjustUsernameVisibility = src.AdjustUsernameVisibility,
+                ChatBadges = src.ChatBadges,
                 HighlightUsersArray = src.HighlightUsersArray ?? [],
-                HighlightUserColor = src.HighlightUserColor,
-                HighlightFirstTimeChatter = src.HighlightFirstTimeChatter,
+                IgnoreUsersArray = src.IgnoreUsersArray ?? [],
+                BannedWordsArray = src.BannedWordsArray ?? [],
+                EmoteScale = src.EmoteScale > 0 ? src.EmoteScale : 1.0,
+                BadgeScale = src.BadgeScale > 0 ? src.BadgeScale : 1.0,
+                EmojiScale = src.EmojiScale > 0 ? src.EmojiScale : 1.0,
+                AvatarScale = src.AvatarScale > 0 ? src.AvatarScale : 1.0,
+                UsernameFontScale = src.UsernameFontScale > 0 ? src.UsernameFontScale : 1.0,
+                VerticalSpacingScale = src.VerticalSpacingScale > 0 ? src.VerticalSpacingScale : 1.0,
+                SidePaddingScale = src.SidePaddingScale > 0 ? src.SidePaddingScale : 1.0,
+                SectionHeightScale = src.SectionHeightScale > 0 ? src.SectionHeightScale : 1.0,
+                WordSpacingScale = src.WordSpacingScale > 0 ? src.WordSpacingScale : 1.0,
+                EmoteSpacingScale = src.EmoteSpacingScale > 0 ? src.EmoteSpacingScale : 1.0,
+                AccentStrokeScale = src.AccentStrokeScale > 0 ? src.AccentStrokeScale : 1.0,
+                AccentIndentScale = src.AccentIndentScale > 0 ? src.AccentIndentScale : 1.0,
+                ChatBadgeMask = src.ChatBadgeMask,
+                StartOverride = src.StartOverride,
+                EndOverride = src.EndOverride,
+                Offline = src.Offline,
+                BlockArtPreWrap = src.BlockArtPreWrap,
+                BlockArtPreWrapWidth = src.BlockArtPreWrapWidth,
+                BlockArtCharWidth = src.BlockArtCharWidth,
+                AllowUnlistedEmotes = src.AllowUnlistedEmotes,
+                DisperseCommentOffsets = src.DisperseCommentOffsets,
+                SkipDriveWaiting = src.SkipDriveWaiting,
+                EmojiVendor = src.EmojiVendor,
+                AdjustUsernameVisibility = src.AdjustUsernameVisibility,
+                FileCollisionCallback = src.FileCollisionCallback,
+                RenderUserAvatars = src.RenderUserAvatars,
+                ImageCacheMb = src.ImageCacheMb > 0 ? src.ImageCacheMb : 256,
+                GifMaxHeightPercent = src.GifMaxHeightPercent > 0 ? src.GifMaxHeightPercent : 33,
+                GiphyGifs = src.GiphyGifs,
+                ParallelJobs = src.ParallelJobs,
+                ExecutionController = src.ExecutionController,
+                PredictionMode = src.PredictionMode,
+                PollMode = src.PollMode,
+                PinnedChatMode = src.PinnedChatMode,
+                HypeTrainMode = src.HypeTrainMode,
+                ModerationMode = src.ModerationMode,
+                ShowModerationNotices = src.ShowModerationNotices,
+                EnableClearAll = src.EnableClearAll,
+                ShowRoomstateNotices = src.ShowRoomstateNotices,
                 RenderReplies = src.RenderReplies,
+                HighlightFirstTimeChatter = src.HighlightFirstTimeChatter,
+                RenderAnnouncements = src.RenderAnnouncements,
+                RenderRaidNotices = src.RenderRaidNotices,
+                RenderChannelPointRedemptions = src.RenderChannelPointRedemptions,
                 RenderHypeChat = src.RenderHypeChat,
                 RenderPowerUps = src.RenderPowerUps,
-                EmojiVendor = EmojiVendor.None,
-                Offline = true,
-                TempFolder = src.TempFolder
+                RenderSharedChatBadge = src.RenderSharedChatBadge
             };
-        }
-
-        private static void SeedPreviewAssets(AssetCatalog assets, ChatRenderOptions options)
-        {
-            double refScale = Math.Max(0.25, options.ReferenceScale);
-
-            if (options.ChatBadges)
-            {
-                int badgeSize = Math.Max(8, (int)Math.Round(36 * refScale * options.BadgeScale));
-                assets.Badges["broadcaster"] = CreateSyntheticBadge("broadcaster", "1", badgeSize, AssetCatalog.Purple);
-                assets.Badges["moderator"] = CreateSyntheticBadge("moderator", "1", badgeSize, new SKColor(0xFF00AD03));
-            }
-
-            if (options.RenderUserAvatars)
-            {
-                int avatarDiameter = Math.Max(8, (int)Math.Round(36 * refScale * options.AvatarScale));
-                assets.Avatars["preview://streamfan"] = CreateSyntheticAvatar(avatarDiameter, new SKColor(0xFF1E90FF));
-                assets.Avatars["preview://nightbot"] = CreateSyntheticAvatar(avatarDiameter, new SKColor(0xFF00FF7F));
-                assets.Avatars["preview://vip"] = CreateSyntheticAvatar(avatarDiameter, new SKColor(0xFFFF69B4));
-            }
-
-            int emoteSize = Math.Max(10, (int)Math.Round(28 * refScale * options.EmoteScale));
-            assets.FirstPartyEmotes["preview_pog"] = CreateSyntheticEmote("preview_pog", "PogChamp", emoteSize);
-        }
-
-        private static ChatBadge CreateSyntheticBadge(string name, string version, int size, SKColor color)
-        {
-            using var bmp = new SKBitmap(size, size, SKColorType.Bgra8888, SKAlphaType.Premul);
-            using (var canvas = new SKCanvas(bmp))
-            {
-                canvas.Clear(SKColors.Transparent);
-                using var bgPaint = new SKPaint { Color = color, IsAntialias = true };
-                float r = Math.Max(2f, size * 0.22f);
-                canvas.DrawRoundRect(0, 0, size, size, r, r, bgPaint);
-
-                using var iconPaint = new SKPaint
-                {
-                    Color = SKColors.White,
-                    Style = SKPaintStyle.Fill,
-                    IsAntialias = true
-                };
-                canvas.DrawCircle(size * 0.5f, size * 0.5f, size * 0.24f, iconPaint);
-                canvas.Flush();
-            }
-
-            using var encoded = bmp.Encode(SKEncodedImageFormat.Png, 100);
-            var dict = new Dictionary<string, ChatBadgeData>(StringComparer.Ordinal)
-            {
-                [version] = new ChatBadgeData
-                {
-                    bytes = encoded.ToArray(),
-                    title = name
-                }
-            };
-            return new ChatBadge(name, dict);
-        }
-
-        private static SKImage CreateSyntheticAvatar(int diameter, SKColor color)
-        {
-            using var bmp = new SKBitmap(diameter, diameter, SKColorType.Bgra8888, SKAlphaType.Premul);
-            using (var canvas = new SKCanvas(bmp))
-            {
-                canvas.Clear(SKColors.Transparent);
-                float radius = diameter / 2f;
-                using var fill = new SKPaint { Color = color, IsAntialias = true };
-                canvas.DrawCircle(radius, radius, radius, fill);
-
-                using var headPaint = new SKPaint { Color = SKColors.White.WithAlpha(220), IsAntialias = true };
-                canvas.DrawCircle(radius, diameter * 0.38f, diameter * 0.18f, headPaint);
-                canvas.DrawOval(radius, diameter * 0.78f, diameter * 0.30f, diameter * 0.20f, headPaint);
-
-                using var maskPath = new SKPath();
-                maskPath.AddCircle(radius, radius, radius);
-                canvas.ClipPath(maskPath, SKClipOperation.Difference, true);
-                canvas.Clear();
-                canvas.Flush();
-            }
-            bmp.SetImmutable();
-            return SKImage.FromBitmap(bmp);
-        }
-
-        private static TwitchEmote CreateSyntheticEmote(string id, string name, int size)
-        {
-            using var bmp = new SKBitmap(size, size, SKColorType.Bgra8888, SKAlphaType.Premul);
-            using (var canvas = new SKCanvas(bmp))
-            {
-                canvas.Clear(SKColors.Transparent);
-                float c = size * 0.5f;
-                using var fill = new SKPaint { Color = new SKColor(0xFFFFB800), IsAntialias = true };
-                canvas.DrawCircle(c, c, c * 0.92f, fill);
-
-                using var featurePaint = new SKPaint { Color = new SKColor(0xFF2B1B00), IsAntialias = true };
-                canvas.DrawCircle(size * 0.36f, size * 0.40f, Math.Max(1.2f, size * 0.08f), featurePaint);
-                canvas.DrawCircle(size * 0.64f, size * 0.40f, Math.Max(1.2f, size * 0.08f), featurePaint);
-                canvas.DrawOval(c, size * 0.66f, Math.Max(2f, size * 0.15f), Math.Max(2f, size * 0.18f), featurePaint);
-                canvas.Flush();
-            }
-
-            using var encoded = bmp.Encode(SKEncodedImageFormat.Png, 100);
-            return new TwitchEmote(encoded.ToArray(), null, EmoteProvider.FirstParty, 1, id, name);
-        }
-
-        private static List<TimelineMessage> BuildPreviewTimelineMessages(ChatRenderOptions options)
-        {
-            var baseTime = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-            string highlightedLogin = options.HighlightUsersArray is { Length: > 0 } ? options.HighlightUsersArray[0] : "nightbot";
-            string highlightedDisplay = options.HighlightUsersArray is { Length: > 0 } ? options.HighlightUsersArray[0] : "Nightbot";
-
-            var row0 = new TimelineMessage(
-                Id: "preview-1",
-                CreatedAt: baseTime.AddSeconds(84),
-                AppearSeconds: 84,
-                ModeratedAtSeconds: null,
-                IsSynthetic: false,
-                Author: new TimelineAuthor(
-                    Id: "1001",
-                    Login: "streamfan",
-                    DisplayName: "StreamFan",
-                    RawColorHex: "#1E90FF",
-                    AvatarUrl: "preview://streamfan",
-                    Badges: [new TimelineBadge("broadcaster", "1")]),
-                Content: new TimelineMessageContent(
-                    Body: "PogChamp nice render!",
-                    Fragments:
-                    [
-                        new TimelineFragment("PogChamp", "preview_pog"),
-                        new TimelineFragment(" nice render!", null)
-                    ],
-                    EmoteCount: 1,
-                    BitsSpent: 0),
-                Notice: TimelineNoticeInfo.Regular);
-
-            var row1 = new TimelineMessage(
-                Id: "preview-2",
-                CreatedAt: baseTime.AddSeconds(85),
-                AppearSeconds: 85,
-                ModeratedAtSeconds: null,
-                IsSynthetic: false,
-                Author: new TimelineAuthor(
-                    Id: "1002",
-                    Login: highlightedLogin,
-                    DisplayName: highlightedDisplay,
-                    RawColorHex: "#00FF7F",
-                    AvatarUrl: "preview://nightbot",
-                    Badges: [new TimelineBadge("moderator", "1")]),
-                Content: new TimelineMessageContent(
-                    Body: "Welcome to the chat!",
-                    Fragments: [new TimelineFragment("Welcome to the chat!", null)],
-                    EmoteCount: 0,
-                    BitsSpent: 0),
-                Notice: TimelineNoticeInfo.Regular);
-
-            TimelineMessage row2;
-            if (options.SubMessages)
-            {
-                row2 = new TimelineMessage(
-                    Id: "preview-3",
-                    CreatedAt: baseTime.AddSeconds(86),
-                    AppearSeconds: 86,
-                    ModeratedAtSeconds: null,
-                    IsSynthetic: false,
-                    Author: new TimelineAuthor(
-                        Id: "1003",
-                        Login: "vip_viewer",
-                        DisplayName: "VIP_Viewer",
-                        RawColorHex: "#FF69B4",
-                        AvatarUrl: "preview://vip",
-                        Badges: []),
-                    Content: new TimelineMessageContent(
-                        Body: "VIP_Viewer subscribed at Tier 1.",
-                        Fragments: [new TimelineFragment("VIP_Viewer subscribed at Tier 1.", null)],
-                        EmoteCount: 0,
-                        BitsSpent: 0),
-                    Notice: new TimelineNoticeInfo(
-                        Kind: TimelineNoticeKind.ExtendedUserNotice,
-                        IconType: HighlightType.SubscribedTier,
-                        SystemText: "VIP_Viewer subscribed at Tier 1.",
-                        NoticeType: "sub",
-                        SubPlan: "1000",
-                        CumulativeMonths: 1));
-            }
-            else
-            {
-                row2 = new TimelineMessage(
-                    Id: "preview-3",
-                    CreatedAt: baseTime.AddSeconds(86),
-                    AppearSeconds: 86,
-                    ModeratedAtSeconds: null,
-                    IsSynthetic: false,
-                    Author: new TimelineAuthor(
-                        Id: "1003",
-                        Login: "vip_viewer",
-                        DisplayName: "VIP_Viewer",
-                        RawColorHex: "#FF69B4",
-                        AvatarUrl: "preview://vip",
-                        Badges: []),
-                    Content: new TimelineMessageContent(
-                        Body: "Let's go!!",
-                        Fragments: [new TimelineFragment("Let's go!!", null)],
-                        EmoteCount: 0,
-                        BitsSpent: 0),
-                    Notice: TimelineNoticeInfo.Regular);
-            }
-
-            return [row0, row1, row2];
         }
     }
 }

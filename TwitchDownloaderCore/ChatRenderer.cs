@@ -1,6 +1,7 @@
 #nullable enable
 using SkiaSharp;
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using TwitchDownloaderCore.Chat;
 using TwitchDownloaderCore.Chat.Timeline;
 using TwitchDownloaderCore.Interfaces;
@@ -40,8 +41,14 @@ namespace TwitchDownloaderCore
 
         public async Task<ChatRoot> ParseJsonAsync(CancellationToken cancellationToken = default)
         {
+            var controller = _renderOptions.ExecutionController;
+            controller?.SetPhase("parsing_json");
             chatRoot = await ChatJson.DeserializeAsync(_renderOptions.InputFile, true, false, true, cancellationToken).ConfigureAwait(false);
             EnsureVideoBounds(chatRoot);
+            if (controller is not null)
+            {
+                await controller.WaitIfPausedAtSafeBoundaryAsync("parsing_json", cancellationToken).ConfigureAwait(false);
+            }
             return chatRoot;
         }
 
@@ -92,13 +99,24 @@ namespace TwitchDownloaderCore
             _layout = new TextLayoutEngine(_renderOptions, _progress);
             _assets = new AssetCatalog(_renderOptions, _cacheDir, _layout.BaseOutlinePaint, _progress);
 
+            var controller = _renderOptions.ExecutionController;
+            controller?.SetPhase("downloading_assets");
             _progress.SetStatus("Fetching Images [1/2]");
             await _assets.LoadAsync(chatRoot, _progress, cancellationToken).ConfigureAwait(false);
+            if (controller is not null)
+            {
+                await controller.WaitIfPausedAtSafeBoundaryAsync("downloading_assets", cancellationToken).ConfigureAwait(false);
+            }
 
+            controller?.SetPhase("compiling_timeline");
             var timeline = TimelineCompiler.Compile(chatRoot, _renderOptions, _progress);
             _progress.LogVerbose($"Compiled timeline: {timeline.Messages.Count:N0} messages, {chatRoot.events?.Count ?? 0:N0} broadcast events ({timeline.StickyEvents.Count:N0} sticky overlay events).");
             var (startTick, endTick, totalTicks) = timeline.GetTickRange(_renderOptions);
             var segments = SegmentPartitioner.PlanSegments(timeline, _renderOptions, startTick, endTick);
+            if (controller is not null)
+            {
+                await controller.WaitIfPausedAtSafeBoundaryAsync("compiling_timeline", cancellationToken).ConfigureAwait(false);
+            }
 
             // Close placeholder handles before spawning FFmpeg output writers
             outputFs.Close();
@@ -156,9 +174,15 @@ namespace TwitchDownloaderCore
             var ffmpegProcesses = new FfmpegProcess?[workerCount];
             var maskProcesses = _renderOptions.GenerateMask ? new FfmpegProcess?[workerCount] : null;
             var mainPlans = new EncodingPlan[workerCount];
+            var segmentTickCounts = segments.Select(static s => Math.Max(0, s.EndTick - s.StartTick)).ToArray();
 
             Stopwatch stopwatch = Stopwatch.StartNew();
-            long completedTicks = 0;
+            using var progressTracker = new RenderProgressTracker(
+                segmentTickCounts,
+                totalTicks,
+                _renderOptions.Framerate,
+                stopwatch,
+                _progress);
 
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             var workerToken = linkedCts.Token;
@@ -181,13 +205,20 @@ namespace TwitchDownloaderCore
                         targetOutputFiles[i] = outputFileInfo;
                     }
 
+                    int workerIdForStderr = i;
                     ffmpegProcesses[i] = FfmpegEncodeCoordinator.StartEncoderProcess(
                         _renderOptions,
                         targetOutputFiles[i],
                         isMask: false,
                         parallelJobs: workerCount,
                         _progress,
-                        out mainPlans[i]);
+                        out mainPlans[i],
+                        line => progressTracker.ReportFfmpegStderrLine(workerIdForStderr, line));
+
+                    if (i == 0 && _renderOptions.VariableFramerate && !mainPlans[i].UseNutPipe)
+                    {
+                        _progress.LogWarning("Variable framerate (--vfr) requires the internal NUT pipe and cannot be used with custom FFmpeg video filters; falling back to constant framerate.");
+                    }
 
                     if (_renderOptions.GenerateMask && maskFileInfo is not null)
                     {
@@ -214,6 +245,27 @@ namespace TwitchDownloaderCore
                     }
                 }
 
+                var controller = _renderOptions.ExecutionController;
+                if (controller is not null)
+                {
+                    var registeredProcesses = new List<Process>(workerCount * (maskProcesses is not null ? 2 : 1));
+                    for (int i = 0; i < workerCount; i++)
+                    {
+                        if (ffmpegProcesses[i] is not null)
+                        {
+                            registeredProcesses.Add(ffmpegProcesses[i]!);
+                        }
+                        if (maskProcesses?[i] is not null)
+                        {
+                            registeredProcesses.Add(maskProcesses[i]!);
+                        }
+                    }
+
+                    controller.EnterRenderingPhase(registeredProcesses, workerCount, progressTracker);
+                }
+
+                progressTracker.StartPeriodicReporting(intervalMs: 500);
+
                 for (int i = 0; i < workerCount; i++)
                 {
                     int workerId = i;
@@ -222,7 +274,7 @@ namespace TwitchDownloaderCore
                     var segPlan = mainPlans[i];
                     var segMask = maskProcesses?[i];
 
-                    workerTasks[i] = Task.Run(
+                    workerTasks[i] = Task.Factory.StartNew(
                         () =>
                         {
                             try
@@ -232,9 +284,7 @@ namespace TwitchDownloaderCore
                                     workerCount,
                                     segStart,
                                     segEnd,
-                                    totalTicks,
-                                    ref completedTicks,
-                                    stopwatch,
+                                    progressTracker,
                                     segFfmpeg,
                                     segPlan,
                                     segMask,
@@ -246,10 +296,34 @@ namespace TwitchDownloaderCore
                                 throw;
                             }
                         },
-                        CancellationToken.None);
+                        CancellationToken.None,
+                        TaskCreationOptions.LongRunning,
+                        TaskScheduler.Default);
                 }
 
-                await Task.WhenAll(workerTasks.Where(static t => t is not null).Select(static t => t!)).ConfigureAwait(false);
+                var allWorkersTask = Task.WhenAll(workerTasks.Where(static t => t is not null).Select(static t => t!));
+                try
+                {
+                    await allWorkersTask.ConfigureAwait(false);
+                }
+                catch
+                {
+                    if (!cancellationToken.IsCancellationRequested && allWorkersTask.Exception is not null)
+                    {
+                        var primaryFailure = allWorkersTask.Exception.Flatten().InnerExceptions
+                            .FirstOrDefault(static e => e is not OperationCanceledException);
+                        if (primaryFailure is not null)
+                        {
+                            ExceptionDispatchInfo.Capture(primaryFailure).Throw();
+                        }
+                    }
+
+                    throw;
+                }
+
+                progressTracker.EmitProgressNow();
+                progressTracker.StopPeriodicReporting();
+                _renderOptions.ExecutionController?.ExitRenderingPhase();
 
                 for (int i = 0; i < workerCount; i++)
                 {
@@ -264,16 +338,29 @@ namespace TwitchDownloaderCore
 
                 if (isMultiSegment)
                 {
+                    var controllerForConcat = _renderOptions.ExecutionController;
+                    if (controllerForConcat is not null)
+                    {
+                        controllerForConcat.SetPhase("combining_segments");
+                        if (controllerForConcat.IsPauseGateClosed)
+                        {
+                            stopwatch.Stop();
+                            await controllerForConcat.WaitIfPausedAtSafeBoundaryAsync("combining_segments", cancellationToken).ConfigureAwait(false);
+                            stopwatch.Start();
+                        }
+                    }
+
                     _progress.SetStatus("Stitching Video Segments...");
-                    FfmpegEncodeCoordinator.ConcatSegments(_renderOptions, targetOutputFiles, outputFileInfo, runId, isMask: false, _progress, cancellationToken);
+                    FfmpegEncodeCoordinator.ConcatSegments(_renderOptions, targetOutputFiles, outputFileInfo, runId, isMask: false, _progress, cancellationToken, segmentTickCounts);
                     if (_renderOptions.GenerateMask && targetMaskFiles is not null && maskFileInfo is not null)
                     {
-                        FfmpegEncodeCoordinator.ConcatSegments(_renderOptions, targetMaskFiles, maskFileInfo, runId, isMask: true, _progress, cancellationToken);
+                        FfmpegEncodeCoordinator.ConcatSegments(_renderOptions, targetMaskFiles, maskFileInfo, runId, isMask: true, _progress, cancellationToken, segmentTickCounts);
                     }
                 }
 
+                _renderOptions.ExecutionController?.SetPhase("finishing");
                 stopwatch.Stop();
-                _progress.ReportProgress(100, stopwatch.Elapsed, TimeSpan.Zero);
+                progressTracker.EmitFinal();
 
                 double speed = totalTicks / (double)Math.Max(1, _renderOptions.Framerate) / Math.Max(0.001, stopwatch.Elapsed.TotalSeconds);
                 if (isMultiSegment)
@@ -287,11 +374,14 @@ namespace TwitchDownloaderCore
             }
             catch
             {
+                progressTracker.StopPeriodicReporting();
                 try { linkedCts.Cancel(); } catch { /* ignore */ }
                 throw;
             }
             finally
             {
+                _renderOptions.ExecutionController?.ExitRenderingPhase();
+                progressTracker.StopPeriodicReporting();
                 for (int i = 0; i < workerCount; i++)
                 {
                     FfmpegEncodeCoordinator.TerminateAndDispose(ffmpegProcesses[i], killIfRunning: true);

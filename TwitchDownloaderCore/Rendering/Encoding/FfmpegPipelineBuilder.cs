@@ -100,8 +100,12 @@ namespace TwitchDownloaderCore.Rendering.Encoding
             bool useNutPipe = CanUseNutPipe(options);
             bool applySharpening = options.Sharpening && !isMask;
 
+            string probeArgs = useNutPipe
+                ? "-analyzeduration 1 -probesize 4096"
+                : "-analyzeduration 0 -probesize 32";
+
             string inputArgs = new StringBuilder(options.InputArgs ?? string.Empty)
-                .Replace("-analyzeduration {max_int} -probesize {max_int}", "-analyzeduration 0 -probesize 32 -thread_queue_size 1024")
+                .Replace("-analyzeduration {max_int} -probesize {max_int}", probeArgs)
                 .Replace("{fps}", options.Framerate.ToString())
                 .Replace("{height}", options.ChatHeight.ToString())
                 .Replace("{width}", options.ChatWidth.ToString())
@@ -110,7 +114,8 @@ namespace TwitchDownloaderCore.Rendering.Encoding
                 .Replace("{pix_fmt}", pixFmt)
                 .ToString();
 
-            string rawOutputArgs = OptimizeFfmpegOutputArgs(options.OutputArgs ?? string.Empty, options.Framerate, parallelJobs, options.ChatWidth);
+            bool useVfrOutput = useNutPipe && options.VariableFramerate;
+            string rawOutputArgs = OptimizeFfmpegOutputArgs(options.OutputArgs ?? string.Empty, options.Framerate, parallelJobs, options.ChatWidth, useVfrOutput);
             string outputArgs = new StringBuilder(rawOutputArgs)
                 .Replace("{fps}", options.Framerate.ToString())
                 .Replace("{height}", options.ChatHeight.ToString())
@@ -138,8 +143,28 @@ namespace TwitchDownloaderCore.Rendering.Encoding
                     filterParts.Add(SharpeningFilterExpr);
                 }
 
-                filterParts.Add($"fps={options.Framerate}");
-                outputArgs = $"-vf {string.Join(',', filterParts)} {outputArgs}";
+                if (!useVfrOutput)
+                {
+                    filterParts.Add($"fps={options.Framerate}");
+                }
+
+                var prefixBuilder = new StringBuilder();
+                if (filterParts.Count > 0)
+                {
+                    prefixBuilder.Append("-vf ").Append(string.Join(',', filterParts)).Append(' ');
+                }
+
+                if (useVfrOutput
+                    && !outputArgs.Contains("-fps_mode", StringComparison.OrdinalIgnoreCase)
+                    && !outputArgs.Contains("-vsync", StringComparison.OrdinalIgnoreCase))
+                {
+                    prefixBuilder.Append("-fps_mode passthrough ");
+                }
+
+                if (prefixBuilder.Length > 0)
+                {
+                    outputArgs = $"{prefixBuilder}{outputArgs}";
+                }
             }
             else if (applySharpening
                 && !inputArgs.Contains("smartblur", StringComparison.OrdinalIgnoreCase)
@@ -163,17 +188,34 @@ namespace TwitchDownloaderCore.Rendering.Encoding
         /// Optimizes libvpx-vp9 realtime FFmpeg output flags for high-core-count multi-threaded alpha encoding:
         /// switches from slow RD/realtime modes (-cpu-used 0..7) to fastest Non-RD screen/overlay realtime mode (-cpu-used 8),
         /// disables lookahead buffering (-lag-in-frames 0), sets width-aware tile columns (VP9 minimum tile width is 256px),
-        /// enables row/frame parallelism, and sets explicit thread scaling across parallel segment workers.
+        /// enables row parallelism, protects alpha with -auto-alt-ref 0, and sets explicit thread scaling across parallel segment workers.
         /// </summary>
-        public static string OptimizeFfmpegOutputArgs(string outputArgs, int framerate = 30, int parallelJobs = 1, int chatWidth = 0)
+        public static string OptimizeFfmpegOutputArgs(
+            string outputArgs,
+            int framerate = 30,
+            int parallelJobs = 1,
+            int chatWidth = 0,
+            bool variableFramerate = false)
         {
             if (string.IsNullOrWhiteSpace(outputArgs)
-                || !outputArgs.Contains("libvpx-vp9", StringComparison.OrdinalIgnoreCase)
-                || outputArgs.Contains("-deadline best", StringComparison.OrdinalIgnoreCase)
+                || !outputArgs.Contains("libvpx-vp9", StringComparison.OrdinalIgnoreCase))
+            {
+                return outputArgs;
+            }
+
+            bool hasAlphaPixFmt = outputArgs.Contains("-pix_fmt yuva420p", StringComparison.OrdinalIgnoreCase);
+            bool isQualityMode = outputArgs.Contains("-deadline best", StringComparison.OrdinalIgnoreCase)
                 || outputArgs.Contains("-deadline good", StringComparison.OrdinalIgnoreCase)
                 || outputArgs.Contains("-quality best", StringComparison.OrdinalIgnoreCase)
-                || outputArgs.Contains("-quality good", StringComparison.OrdinalIgnoreCase))
+                || outputArgs.Contains("-quality good", StringComparison.OrdinalIgnoreCase);
+
+            if (isQualityMode)
             {
+                if (hasAlphaPixFmt && !outputArgs.Contains("-auto-alt-ref", StringComparison.OrdinalIgnoreCase))
+                {
+                    return InsertBeforeSavePath(outputArgs, "-auto-alt-ref 0");
+                }
+
                 return outputArgs;
             }
 
@@ -215,10 +257,6 @@ namespace TwitchDownloaderCore.Rendering.Encoding
                 int tileColumnsLog2 = chatWidth <= 0 ? 2 : (chatWidth < 512 ? 0 : (chatWidth < 1024 ? 1 : 2));
                 extraFlags.Append($" -tile-columns {tileColumnsLog2} -tile-rows 1");
             }
-            if (!optimized.Contains("-frame-parallel", StringComparison.OrdinalIgnoreCase))
-            {
-                extraFlags.Append(" -frame-parallel 1");
-            }
             if (!optimized.Contains("-static-thresh", StringComparison.OrdinalIgnoreCase))
             {
                 extraFlags.Append(" -static-thresh 1000");
@@ -229,29 +267,39 @@ namespace TwitchDownloaderCore.Rendering.Encoding
             }
             if (!optimized.Contains("-g ", StringComparison.OrdinalIgnoreCase))
             {
-                int gopSize = Math.Clamp(Math.Max(1, framerate) * 8, 120, 600);
+                int gopSize = variableFramerate
+                    ? 120
+                    : Math.Clamp(Math.Max(1, framerate) * 8, 120, 600);
                 extraFlags.Append($" -g {gopSize}");
             }
             if (!optimized.Contains("-undershoot-pct", StringComparison.OrdinalIgnoreCase))
             {
                 extraFlags.Append(" -undershoot-pct 100");
             }
+            if (hasAlphaPixFmt && !optimized.Contains("-auto-alt-ref", StringComparison.OrdinalIgnoreCase))
+            {
+                extraFlags.Append(" -auto-alt-ref 0");
+            }
 
             if (extraFlags.Length > 0)
             {
-                var savePathIdx = optimized.IndexOf("\"{save_path}\"", StringComparison.Ordinal);
-                if (savePathIdx < 0)
-                {
-                    savePathIdx = optimized.IndexOf("{save_path}", StringComparison.Ordinal);
-                }
-
-                if (savePathIdx > 0)
-                {
-                    optimized = optimized.Insert(savePathIdx, extraFlags.ToString().TrimStart() + " ");
-                }
+                optimized = InsertBeforeSavePath(optimized, extraFlags.ToString().TrimStart());
             }
 
             return optimized;
+        }
+
+        private static string InsertBeforeSavePath(string outputArgs, string flagsToInsert)
+        {
+            var savePathIdx = outputArgs.IndexOf("\"{save_path}\"", StringComparison.Ordinal);
+            if (savePathIdx < 0)
+            {
+                savePathIdx = outputArgs.IndexOf("{save_path}", StringComparison.Ordinal);
+            }
+
+            return savePathIdx > 0
+                ? outputArgs.Insert(savePathIdx, flagsToInsert + " ")
+                : outputArgs;
         }
 
         private static bool HasExplicitUserFilter(string args)

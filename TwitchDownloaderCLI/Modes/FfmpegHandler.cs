@@ -1,9 +1,10 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using TwitchDownloaderCLI.Modes.Arguments;
 using TwitchDownloaderCLI.Tools;
 using TwitchDownloaderCore;
 using TwitchDownloaderCore.Interfaces;
+using TwitchDownloaderCore.Services;
 using Xabe.FFmpeg;
 using Xabe.FFmpeg.Downloader;
 
@@ -31,11 +32,23 @@ namespace TwitchDownloaderCLI.Modes
                 return;
             }
 
-            using var progressHandler = new XabeProgressHandler(progress);
+            try
+            {
+                using var progressHandler = new FfmpegProgressHandler(progress);
+                var source = FfmpegDownloaderService.DownloadLatestAsync(
+                    Environment.CurrentDirectory,
+                    progressHandler,
+                    msg => progress.LogVerbose(msg)).GetAwaiter().GetResult();
+                progress.LogInfo($"Downloaded FFmpeg from {source.Name}.");
+            }
+            catch (Exception ex)
+            {
+                progress.LogWarning($"Unable to download modern FFmpeg build ({ex.Message}). Falling back to ffbinaries...");
+                using var fallbackProgressHandler = new FfmpegProgressHandler(progress);
+                FFmpegDownloader.GetLatestVersion(FFmpegVersion.Official, fallbackProgressHandler).GetAwaiter().GetResult();
+            }
 
-            FFmpegDownloader.GetLatestVersion(FFmpegVersion.Official, progressHandler).GetAwaiter().GetResult();
-
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            if (OperatingSystem.IsWindows())
             {
                 return;
             }
@@ -43,6 +56,10 @@ namespace TwitchDownloaderCLI.Modes
             try
             {
                 TwitchHelper.Set777UnixFilePermissions(new FileInfo(FfmpegExecutableName));
+                if (File.Exists("ffprobe"))
+                {
+                    TwitchHelper.Set777UnixFilePermissions(new FileInfo("ffprobe"));
+                }
             }
             catch
             {
@@ -63,14 +80,14 @@ namespace TwitchDownloaderCLI.Modes
             Environment.Exit(1);
         }
 
-        private sealed class XabeProgressHandler : IProgress<ProgressInfo>, IDisposable
+        private sealed class FfmpegProgressHandler : IProgress<double>, IProgress<ProgressInfo>, IDisposable
         {
             private int _lastPercent = -1;
             private readonly ConcurrentQueue<int> _percentQueue = new();
             private readonly Timer _timer;
 
             // This may seem overly complicated, but it removes the expensive console writes from the thread that is downloading FFmpeg
-            public XabeProgressHandler(ITaskProgress progress)
+            public FfmpegProgressHandler(ITaskProgress progress)
             {
                 progress.SetTemplateStatus("Downloading FFmpeg {0}%", 0);
                 _timer = new Timer(_ =>
@@ -81,10 +98,21 @@ namespace TwitchDownloaderCLI.Modes
                 }, null, 0, 100);
             }
 
+            public void Report(double value)
+            {
+                var percent = Math.Clamp((int)value, 0, 100);
+                if (percent > _lastPercent)
+                {
+                    _lastPercent = percent;
+                    _percentQueue.Enqueue(percent);
+                }
+            }
+
             public void Report(ProgressInfo value)
             {
-                var percent = (int)(value.DownloadedBytes / (double)value.TotalBytes * 100);
+                if (value.TotalBytes <= 0) return;
 
+                var percent = Math.Clamp((int)(value.DownloadedBytes / (double)value.TotalBytes * 100), 0, 100);
                 if (percent > _lastPercent)
                 {
                     _lastPercent = percent;

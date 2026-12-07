@@ -28,4 +28,12 @@ namespace TwitchDownloaderCLI.Models
         No,
         Cancel,
     }
+
+    public enum ProgressOutputFormat
+    {
+        Default,
+        Ffmpeg,
+        FfmpegStdout,
+        FfmpegProgress,
+    }
 }

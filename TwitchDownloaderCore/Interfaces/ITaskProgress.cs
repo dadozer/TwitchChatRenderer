@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using TwitchDownloaderCore.Models.Render;
 
 namespace TwitchDownloaderCore.Interfaces
 {
@@ -9,5 +10,6 @@ namespace TwitchDownloaderCore.Interfaces
         void SetTemplateStatus([StringSyntax(StringSyntaxAttribute.CompositeFormat)] string statusTemplate, int initialPercent, TimeSpan initialTime1, TimeSpan initialTime2);
         void ReportProgress(int percent);
         void ReportProgress(int percent, TimeSpan time1, TimeSpan time2);
+        void ReportRenderTelemetry(in RenderTelemetrySnapshot telemetry) { }
     }
 }
